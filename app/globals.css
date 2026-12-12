@@ -236,3 +236,8 @@ button.danger { font: inherit; font-weight: 600; padding: 12px; border-radius: 1
 .rename input, .new-cat input { flex: 1; min-width: 0; }
 .list .chip { padding: 6px 12px; font-size: .85rem; }
 .form label.photo-btn { border: 2px dashed var(--grid); padding: 12px; }
+.card-sum { display: block; width: 100%; text-align: left; border: 0; font: inherit; color: inherit; cursor: pointer; position: relative; }
+.card-sum .edit-hint { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); }
+.card-sum-head { display: flex; justify-content: space-between; align-items: baseline; padding-right: 20px; }
+.card-name { font-weight: 600; }
+.card-pick { margin-top: 10px; }

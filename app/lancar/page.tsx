@@ -35,6 +35,8 @@ function ExpenseForm() {
   const [method, setMethod] = useState("Pix");
   const [original, setOriginal] = useState<Original | null>(null);
   const [installments, setInstallments] = useState(1);
+  const [cards, setCards] = useState<{ name: string; owner: string }[]>([]);
+  const [card, setCard] = useState("");
   const [newCatOpen, setNewCatOpen] = useState(false);
   const [newCat, setNewCat] = useState("");
   const [origin, setOrigin] = useState("");
@@ -66,6 +68,15 @@ function ExpenseForm() {
     if (cached) {
       try { apply(JSON.parse(cached)); } catch { localStorage.removeItem(CONFIG_KEY); }
     }
+    const cachedCards = localStorage.getItem("casa-financas:cards");
+    if (cachedCards) try { setCards(JSON.parse(cachedCards)); } catch {}
+    fetch("/api/cards")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((j) => {
+        localStorage.setItem("casa-financas:cards", JSON.stringify(j.cards));
+        setCards(j.cards);
+      })
+      .catch(() => {});
     fetch("/api/config")
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((c: Config) => {
@@ -91,11 +102,21 @@ function ExpenseForm() {
         setMethod(legacyMethod(e.method));
         setOriginal({ row: e.row, date: e.date, amount: e.amount });
         setOrigin(e.origin ?? "");
+        setCard(e.card ?? "");
         setReceipt(e.receipt ?? "");
       })
       .catch((e) => setMsg({ kind: "err", text: e.message || "Erro ao carregar o lançamento" }))
       .finally(() => setLoadingEdit(false));
   }, [editRow]);
+
+  // Sugere o último cartão usado por quem está pagando (ou o único cartão dela).
+  useEffect(() => {
+    if (editRow || method !== "Cartão" || !cards.length) return;
+    if (card && cards.some((c) => c.name === card)) return;
+    const last = JSON.parse(localStorage.getItem(LAST_KEY) ?? "{}").cardBy?.[paidBy];
+    const own = cards.filter((c) => c.owner === paidBy);
+    setCard(cards.some((c) => c.name === last) ? last : own.length === 1 ? own[0].name : cards.length === 1 ? cards[0].name : "");
+  }, [method, paidBy, cards]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function submit(ev: React.FormEvent) {
     ev.preventDefault();
@@ -106,7 +127,14 @@ function ExpenseForm() {
     }
     const value = cents / 100;
     const parc = !original && method === "Cartão" && installments > 1 ? installments : 1;
-    const body = { date, amount: value, description: description.trim(), category, paidBy, method, installments: parc };
+    if (method === "Cartão" && cards.length > 0 && !card) {
+      setMsg({ kind: "err", text: "Escolha em qual cartão foi a compra." });
+      return;
+    }
+    const body = {
+      date, amount: value, description: description.trim(), category, paidBy, method, installments: parc,
+      card: method === "Cartão" ? card : "",
+    };
     setBusy(true);
     setMsg(null);
 
@@ -134,7 +162,10 @@ function ExpenseForm() {
       return;
     }
 
-    localStorage.setItem(LAST_KEY, JSON.stringify({ paidBy, method }));
+    const lastSaved = JSON.parse(localStorage.getItem(LAST_KEY) ?? "{}");
+    localStorage.setItem(LAST_KEY, JSON.stringify({
+      paidBy, method, cardBy: { ...(lastSaved.cardBy ?? {}), ...(card && method === "Cartão" ? { [paidBy]: card } : {}) },
+    }));
     try {
       const res = await fetch("/api/expenses", {
         method: "POST",
@@ -261,6 +292,24 @@ function ExpenseForm() {
                 </button>
               ))}
             </div>
+            {method === "Cartão" && cards.length > 0 && (
+              <div className="card-pick">
+                <div className="muted small">Qual cartão?</div>
+                <div className="chips">
+                  {[...cards]
+                    .sort((a, b) => Number(b.owner === paidBy) - Number(a.owner === paidBy))
+                    .map((c) => (
+                      <button type="button" key={c.name} className={card === c.name ? "chip on" : "chip"}
+                        aria-pressed={card === c.name} onClick={() => setCard(c.name)}>▭ {c.name}</button>
+                    ))}
+                </div>
+              </div>
+            )}
+            {method === "Cartão" && cards.length === 0 && (
+              <div className="muted small card-pick">
+                Dica: cadastre os cartões em Mais &gt; Fatura do cartão para separar as faturas.
+              </div>
+            )}
             {method === "Cartão" && !editing && (
               <label className="inline-select">
                 Parcelas

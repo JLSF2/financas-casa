@@ -10,11 +10,11 @@ App web (Next.js) para lançar os gastos do dia a dia, acompanhar o orçamento m
 - **Mais**:
   - *Orçamento e limites*: orçamento do mês e limite por categoria (alerta a partir de 80%).
   - *Gastos fixos*: aluguel, internet, assinaturas... lançados sozinhos todo mês no dia escolhido.
-  - *Fatura do cartão*: gastos no cartão agrupados pelo dia de fechamento.
+  - *Fatura do cartão*: cadastro de vários cartões (nome, dono, fechamento e vencimento) e a fatura de cada um. No lançamento, escolhe-se o cartão.
   - *Resumo semanal*: notificação no celular toda segunda às 8h.
 - **Sem internet**: o app abre offline e guarda os lançamentos no celular até a conexão voltar.
 
-O app cria sozinho as abas que precisar na planilha: `Limites`, `Fixos`, `Config` e `Notificações`, além das colunas `Origem` e `Comprovante` em `Lançamentos`.
+O app cria sozinho as abas que precisar na planilha: `Limites`, `Fixos`, `Cartões`, `Config` e `Notificações`, além das colunas `Origem`, `Comprovante` e `Cartão` em `Lançamentos`.
 
 ## Configuração (uma vez)
 

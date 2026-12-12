@@ -6,11 +6,11 @@ import { brl } from "@/components/format";
 
 type Fixed = {
   row: number; id: string; description: string; category: string; amount: number;
-  day: number; paidBy: string; method: string; active: boolean; lastMonth: string;
+  day: number; paidBy: string; method: string; active: boolean; lastMonth: string; card: string;
 };
 type Config = { categories: string[]; people: string[]; methods: string[] };
 const METHODS = ["Pix", "Cartão", "Dinheiro", "Mensalidade"];
-const empty = { description: "", category: "", cents: 0, day: 5, paidBy: "", method: "Pix", active: true };
+const empty = { description: "", category: "", cents: 0, day: 5, paidBy: "", method: "Pix", active: true, card: "" };
 
 export default function Fixos() {
   const [list, setList] = useState<Fixed[] | null>(null);
@@ -19,6 +19,7 @@ export default function Fixos() {
   const [f, setF] = useState(empty);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [cards, setCards] = useState<{ name: string }[]>([]);
 
   async function load() {
     const r = await fetch("/api/fixed", { cache: "no-store" });
@@ -29,6 +30,7 @@ export default function Fixos() {
   useEffect(() => {
     load();
     fetch("/api/config").then((r) => r.json()).then(setConfig).catch(() => {});
+    fetch("/api/cards").then((r) => r.json()).then((j) => setCards(j.cards ?? [])).catch(() => {});
   }, []);
 
   function open(x: Fixed | null) {
@@ -38,7 +40,7 @@ export default function Fixos() {
       setEditing("new");
     } else {
       setF({ description: x.description, category: x.category, cents: toCents(x.amount), day: x.day,
-        paidBy: x.paidBy, method: x.method, active: x.active });
+        paidBy: x.paidBy, method: x.method, active: x.active, card: x.card });
       setEditing(x.row);
     }
   }
@@ -50,7 +52,7 @@ export default function Fixos() {
     const r = await fetch("/api/fixed", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...f, amount: f.cents / 100, row: editing === "new" ? undefined : editing }),
+      body: JSON.stringify({ ...f, card: f.method === "Cartão" ? f.card : "", amount: f.cents / 100, row: editing === "new" ? undefined : editing }),
     });
     const j = await r.json();
     setBusy(false);
@@ -108,6 +110,14 @@ export default function Fixos() {
                   aria-pressed={f.method === m} onClick={() => setF({ ...f, method: m })}>{m}</button>
               ))}
             </div>
+            {f.method === "Cartão" && cards.length > 0 && (
+              <div className="chips card-pick">
+                {cards.map((c) => (
+                  <button type="button" key={c.name} className={f.card === c.name ? "chip on" : "chip"}
+                    aria-pressed={f.card === c.name} onClick={() => setF({ ...f, card: c.name })}>▭ {c.name}</button>
+                ))}
+              </div>
+            )}
           </fieldset>
           <fieldset>
             <legend>Quem paga</legend>
@@ -141,7 +151,7 @@ export default function Fixos() {
                   <button className="list-link plain" onClick={() => open(x)}>
                     <div className="list-main">
                       <div>{x.description}{!x.active && <span className="muted small"> (pausado)</span>}</div>
-                      <div className="muted small">Todo dia {x.day} · {x.category} · {x.method}{x.paidBy && ` · ${x.paidBy}`}</div>
+                      <div className="muted small">Todo dia {x.day} · {x.category} · {x.method}{x.card && ` (${x.card})`}{x.paidBy && ` · ${x.paidBy}`}</div>
                     </div>
                     <div className="num">{brl(x.amount)}</div>
                     <span className="edit-hint" aria-hidden>›</span>

@@ -1,86 +1,176 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import BackLink from "@/components/BackLink";
 import Link from "next/link";
+import BackLink from "@/components/BackLink";
 import { brl, dateBR, monthLabel, todayLocal } from "@/components/format";
 import { groupBills, type Bill, type CardExpense } from "@/components/bills";
 
+type Card = { row: number; id: string; name: string; owner: string; closingDay: number; dueDay: number };
+type Form = { row?: number; name: string; owner: string; closingDay: string; dueDay: string };
+const emptyForm: Form = { name: "", owner: "", closingDay: "", dueDay: "" };
+
+function billsFor(card: Card, expenses: CardExpense[]) {
+  const bills = groupBills(expenses, card.closingDay, card.dueDay);
+  const today = todayLocal();
+  const openIdx = bills.findIndex((b) => b.closeDate >= today);
+  return {
+    past: openIdx < 0 ? bills : bills.slice(0, openIdx),
+    open: openIdx >= 0 ? bills[openIdx] : null,
+    future: openIdx >= 0 ? bills.slice(openIdx + 1) : [],
+  };
+}
+
 export default function Fatura() {
-  const [data, setData] = useState<{ closingDay: number | null; dueDay: number | null; expenses: CardExpense[] } | null>(null);
-  const [closing, setClosing] = useState("");
-  const [due, setDue] = useState("");
-  const [editing, setEditing] = useState(false);
+  const [cards, setCards] = useState<Card[] | null>(null);
+  const [expenses, setExpenses] = useState<CardExpense[]>([]);
+  const [people, setPeople] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string | null>(null); // nome do cartão
+  const [form, setForm] = useState<Form | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [showPast, setShowPast] = useState(false);
 
   async function load() {
     const r = await fetch("/api/card", { cache: "no-store" });
     const j = await r.json();
     if (!r.ok) return setMsg(j.error);
-    setData(j);
-    setClosing(j.closingDay ? String(j.closingDay) : "");
-    setDue(j.dueDay ? String(j.dueDay) : "");
-    if (!j.closingDay) setEditing(true);
+    setCards(j.cards);
+    setExpenses(j.expenses);
+    if (!j.cards.length) setForm({ ...emptyForm });
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    fetch("/api/config").then((r) => r.json()).then((c) => setPeople(c.people ?? [])).catch(() => {});
+  }, []);
+
+  // Lançamento sem cartão (ou com cartão que não existe mais) vai para o único cartão, se houver só um.
+  const byCard = useMemo(() => {
+    const map = new Map<string, CardExpense[]>();
+    const none: CardExpense[] = [];
+    const names = new Set((cards ?? []).map((c) => c.name));
+    for (const e of expenses) {
+      const name = e.card && names.has(e.card) ? e.card : cards?.length === 1 ? cards[0].name : null;
+      if (!name) none.push(e);
+      else map.set(name, [...(map.get(name) ?? []), e]);
+    }
+    return { map, none };
+  }, [cards, expenses]);
 
   async function save(ev: React.FormEvent) {
     ev.preventDefault();
-    const r = await fetch("/api/card", {
+    if (!form) return;
+    setBusy(true);
+    const r = await fetch("/api/cards", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ closingDay: Number(closing), dueDay: Number(due) }),
+      body: JSON.stringify({ ...form, closingDay: Number(form.closingDay), dueDay: Number(form.dueDay) }),
     });
-    if (!r.ok) return setMsg((await r.json()).error);
-    setEditing(false);
+    const j = await r.json();
+    setBusy(false);
+    if (!r.ok) return setMsg(j.error);
+    setMsg(null);
+    setForm(null);
     load();
   }
 
-  const view = useMemo(() => {
-    if (!data?.closingDay) return null;
-    const bills = groupBills(data.expenses, data.closingDay, data.dueDay);
-    const today = todayLocal();
-    const openIdx = bills.findIndex((b) => b.closeDate >= today);
-    return {
-      past: openIdx < 0 ? bills : bills.slice(0, openIdx),
-      open: openIdx >= 0 ? bills[openIdx] : null,
-      future: openIdx >= 0 ? bills.slice(openIdx + 1) : [],
-    };
-  }, [data]);
+  async function remove(c: Form) {
+    if (!c.row || !confirm(`Remover o cartão "${c.name}"? Os lançamentos continuam com o nome dele.`)) return;
+    setBusy(true);
+    await fetch("/api/cards", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ row: c.row }) });
+    setBusy(false);
+    setForm(null);
+    setSelected(null);
+    load();
+  }
+
+  const card = cards?.find((c) => c.name === selected) ?? null;
+  const view = card ? billsFor(card, byCard.map.get(card.name) ?? []) : null;
+
+  const back = form && cards?.length
+    ? <BackLink href="/fatura" label="Fatura" onClick={() => setForm(null)} />
+    : card
+      ? <BackLink href="/fatura" label="Todos os cartões" onClick={() => { setSelected(null); setShowPast(false); }} />
+      : <BackLink href="/mais" label="Mais" />;
 
   return (
     <>
-      {editing && data?.closingDay
-        ? <BackLink href="/fatura" label="Fatura" onClick={() => setEditing(false)} />
-        : <BackLink href="/mais" label="Mais" />}
+      {back}
       <header className="page-head">
-        <h1>Fatura do cartão</h1>
-        {data?.closingDay && !editing && <button className="chip" onClick={() => setEditing(true)}>Ajustar datas</button>}
+        <h1>{form ? (form.row ? "Editar cartão" : "Novo cartão") : card ? card.name : "Fatura do cartão"}</h1>
+        {card && !form && (
+          <button className="chip" onClick={() => setForm({ row: card.row, name: card.name, owner: card.owner, closingDay: String(card.closingDay), dueDay: String(card.dueDay) })}>
+            Editar cartão
+          </button>
+        )}
       </header>
-      {!data && !msg && <div className="card muted">Carregando...</div>}
+      {!cards && !msg && <div className="card muted">Carregando...</div>}
       {msg && <div className="card error">{msg}</div>}
 
-      {editing && (
+      {form && (
         <form className="card form" onSubmit={save}>
-          <p className="muted small" style={{ margin: 0 }}>
-            Compras feitas até o dia do fechamento entram na fatura daquele mês. Depois disso, vão para a próxima.
-          </p>
+          {!cards?.length && (
+            <p className="muted small" style={{ margin: 0 }}>Cadastre os cartões de vocês para o app separar as faturas.</p>
+          )}
+          <label>Nome do cartão
+            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ex.: Nubank Leo, Itaú Ana" required maxLength={40} />
+          </label>
+          {people.length > 0 && (
+            <fieldset>
+              <legend>De quem é</legend>
+              <div className="chips">
+                {people.map((p) => (
+                  <button type="button" key={p} className={form.owner === p ? "chip on" : "chip"} aria-pressed={form.owner === p}
+                    onClick={() => setForm({ ...form, owner: form.owner === p ? "" : p })}>{p}</button>
+                ))}
+              </div>
+            </fieldset>
+          )}
           <div className="row2">
             <label>Dia do fechamento
-              <input type="number" inputMode="numeric" min={1} max={31} value={closing} onChange={(e) => setClosing(e.target.value)} required />
+              <input type="number" inputMode="numeric" min={1} max={31} value={form.closingDay} onChange={(e) => setForm({ ...form, closingDay: e.target.value })} required />
             </label>
             <label>Dia do vencimento
-              <input type="number" inputMode="numeric" min={1} max={31} value={due} onChange={(e) => setDue(e.target.value)} required />
+              <input type="number" inputMode="numeric" min={1} max={31} value={form.dueDay} onChange={(e) => setForm({ ...form, dueDay: e.target.value })} required />
             </label>
           </div>
-          <button className="primary">Salvar</button>
+          <p className="muted small" style={{ margin: 0 }}>Compras até o dia do fechamento entram na fatura daquele mês; depois disso, na próxima.</p>
+          <button className="primary" disabled={busy}>{busy ? "Salvando..." : "Salvar cartão"}</button>
+          {form.row && <button type="button" className="danger" disabled={busy} onClick={() => remove(form)}>Remover cartão</button>}
         </form>
       )}
 
-      {view && !editing && (
+      {!form && cards && !card && (
         <>
-          {view.open ? <BillCard bill={view.open} highlight /> : (
-            <div className="card muted">Nenhuma compra no cartão na fatura atual.</div>
+          {cards.map((c) => {
+            const v = billsFor(c, byCard.map.get(c.name) ?? []);
+            return (
+              <button key={c.row} className="card card-sum" onClick={() => setSelected(c.name)}>
+                <div className="card-sum-head">
+                  <span className="card-name">▭ {c.name}</span>
+                  {c.owner && <span className="muted small">{c.owner}</span>}
+                </div>
+                <div className="tile-number">{brl(v.open?.total ?? 0)}</div>
+                <div className="muted small">
+                  Fatura aberta · fecha dia {c.closingDay} · vence dia {c.dueDay}
+                  {v.future.length > 0 && ` · próximas: ${brl(v.future.reduce((a, b) => a + b.total, 0))}`}
+                </div>
+                <span className="edit-hint" aria-hidden>›</span>
+              </button>
+            );
+          })}
+          {byCard.none.length > 0 && (
+            <section className="card">
+              <h2>Sem cartão definido ({byCard.none.length})</h2>
+              <p className="muted small" style={{ marginTop: 0 }}>Toque num lançamento e escolha o cartão para ele entrar na fatura certa.</p>
+              <ItemList items={byCard.none} />
+            </section>
           )}
+          <button className="primary" style={{ width: "100%" }} onClick={() => setForm({ ...emptyForm })}>+ Adicionar cartão</button>
+        </>
+      )}
+
+      {!form && card && view && (
+        <>
+          {view.open ? <BillCard bill={view.open} highlight /> : <div className="card muted">Nenhuma compra na fatura aberta.</div>}
           {view.future.length > 0 && (
             <section className="card">
               <h2>Próximas faturas (parcelas já lançadas)</h2>
@@ -111,10 +201,25 @@ export default function Fatura() {
   );
 }
 
-const label = (b: Bill) => {
-  const m = monthLabel(b.dueDate ? b.dueDate.slice(0, 7) : b.closeMonth);
-  return `Fatura de ${m.toLowerCase()}`;
-};
+const label = (b: Bill) => `Fatura de ${monthLabel(b.dueDate ? b.dueDate.slice(0, 7) : b.closeMonth).toLowerCase()}`;
+
+function ItemList({ items }: { items: CardExpense[] }) {
+  return (
+    <ul className="list" style={{ marginTop: 8 }}>
+      {items.map((i) => (
+        <li key={i.row}>
+          <Link href={`/lancar?row=${i.row}`} className="list-link">
+            <div className="list-main">
+              <div>{i.description}</div>
+              <div className="muted small">{dateBR(i.date)} · {i.category}{i.paidBy && ` · ${i.paidBy}`}</div>
+            </div>
+            <div className="num">{brl(i.amount)}</div>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function BillCard({ bill, highlight = false }: { bill: Bill; highlight?: boolean }) {
   const byPerson = new Map<string, number>();
@@ -127,19 +232,7 @@ function BillCard({ bill, highlight = false }: { bill: Bill; highlight?: boolean
         Fecha {dateBR(bill.closeDate)}{bill.dueDate && ` · vence ${dateBR(bill.dueDate)}`}
         {byPerson.size > 1 && ` · ${[...byPerson].map(([p, v]) => `${p} ${brl(v)}`).join(" · ")}`}
       </div>
-      <ul className="list" style={{ marginTop: 8 }}>
-        {bill.items.map((i) => (
-          <li key={i.row}>
-            <Link href={`/lancar?row=${i.row}`} className="list-link">
-              <div className="list-main">
-                <div>{i.description}</div>
-                <div className="muted small">{dateBR(i.date)} · {i.category}{i.paidBy && ` · ${i.paidBy}`}</div>
-              </div>
-              <div className="num">{brl(i.amount)}</div>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <ItemList items={bill.items} />
     </section>
   );
 }

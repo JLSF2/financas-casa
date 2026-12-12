@@ -32,6 +32,7 @@ export async function POST(req: NextRequest) {
       paidBy: String(b.paidBy ?? "").slice(0, 60),
       method: String(b.method ?? "").slice(0, 40),
       active: b.active !== false,
+      card: String(b.card ?? "").slice(0, 60),
     });
     return NextResponse.json({ ok: true });
   } catch (e) {

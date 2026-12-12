@@ -4,7 +4,7 @@ import { getValues, updateValues } from "./sheets";
 import { ensureSheet, num, q } from "./store";
 
 export const SHEET_FIXED = "Fixos";
-const HEAD = ["ID", "Descrição", "Categoria", "Valor (R$)", "Dia do mês", "Quem paga", "Forma de pagamento", "Ativo", "Último mês lançado"];
+const HEAD = ["ID", "Descrição", "Categoria", "Valor (R$)", "Dia do mês", "Quem paga", "Forma de pagamento", "Ativo", "Último mês lançado", "Cartão"];
 
 export type Fixed = {
   row: number;
@@ -17,11 +17,12 @@ export type Fixed = {
   method: string;
   active: boolean;
   lastMonth: string;
+  card: string;
 };
 
 export async function listFixed(): Promise<Fixed[]> {
   await ensureSheet(SHEET_FIXED, HEAD);
-  const rows = await getValues(`${q(SHEET_FIXED)}!A2:I`);
+  const rows = await getValues(`${q(SHEET_FIXED)}!A2:J`);
   const out: Fixed[] = [];
   rows.forEach((r, i) => {
     if (!r[1]) return;
@@ -36,23 +37,25 @@ export async function listFixed(): Promise<Fixed[]> {
       method: String(r[6] ?? ""),
       active: !/^(n|não|nao|false|0)$/i.test(String(r[7] ?? "Sim").trim()),
       lastMonth: String(r[8] ?? ""),
+      card: String(r[9] ?? ""),
     });
   });
   return out;
 }
 
-export async function saveFixed(f: Omit<Fixed, "row" | "id" | "lastMonth"> & { row?: number }) {
+export async function saveFixed(f: Omit<Fixed, "row" | "id" | "lastMonth" | "card"> & { row?: number; card?: string }) {
   await ensureSheet(SHEET_FIXED, HEAD);
   const values = [f.description, f.category, f.amount, f.day, f.paidBy, f.method, f.active ? "Sim" : "Não"];
   if (f.row) {
     await updateValues(`${q(SHEET_FIXED)}!B${f.row}:H${f.row}`, [values]);
+    await updateValues(`${q(SHEET_FIXED)}!J${f.row}`, [[f.card ?? ""]]);
     return;
   }
   const rows = await getValues(`${q(SHEET_FIXED)}!A:A`);
   const row = rows.length + 1;
   const id = Math.random().toString(36).slice(2, 8);
   // "Último mês lançado" começa vazio: o gasto entra no mês atual se o dia já passou.
-  await updateValues(`${q(SHEET_FIXED)}!A${row}:I${row}`, [[id, ...values, ""]]);
+  await updateValues(`${q(SHEET_FIXED)}!A${row}:J${row}`, [[id, ...values, "", f.card ?? ""]]);
 }
 
 /** Lança os gastos fixos do mês cujo dia já chegou. Pode rodar várias vezes sem duplicar. */
@@ -78,6 +81,7 @@ export async function runFixed(today = todayISO()): Promise<NewExpense[]> {
       paidBy: f.paidBy,
       method: f.method,
       origin,
+      card: f.card || undefined,
     });
   }
   await addExpenses(toAdd);

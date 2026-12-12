@@ -2,7 +2,7 @@
 // que fecha naquele mês; depois disso, na do mês seguinte.
 import { shiftMonth } from "./format";
 
-export type CardExpense = { row: number; date: string; description: string; category: string; amount: number; paidBy: string };
+export type CardExpense = { row: number; date: string; description: string; category: string; amount: number; paidBy: string; card?: string };
 export type Bill = {
   closeMonth: string; // AAAA-MM em que a fatura fecha
   closeDate: string;

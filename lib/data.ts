@@ -17,12 +17,13 @@ export type Expense = {
   method: string;
   origin?: string; // coluna H: "fixo:<id>:<mês>" ou "parc:<grupo>:<n>/<total>"
   receipt?: string; // coluna I: caminho do comprovante no Vercel Blob
+  card?: string; // coluna J: nome do cartão
 };
 
 export type NewExpense = Omit<Expense, "row">;
 
 export const EXPENSE_HEADERS = [
-  "Data", "Descrição", "Categoria", "Valor (R$)", "Quem pagou", "Forma de pagamento", "Registrado em", "Origem", "Comprovante",
+  "Data", "Descrição", "Categoria", "Valor (R$)", "Quem pagou", "Forma de pagamento", "Registrado em", "Origem", "Comprovante", "Cartão",
 ];
 
 function toISO(v: unknown): string | null {
@@ -45,7 +46,7 @@ function toNumber(v: unknown): number {
 }
 
 export async function listExpenses(month?: string): Promise<Expense[]> {
-  const rows = await getValues(`${q(SHEET_EXPENSES)}!A2:I`);
+  const rows = await getValues(`${q(SHEET_EXPENSES)}!A2:J`);
   const out: Expense[] = [];
   rows.forEach((r, i) => {
     const e = rowToExpense(r, i + 2);
@@ -55,7 +56,7 @@ export async function listExpenses(month?: string): Promise<Expense[]> {
 }
 
 const row = (e: NewExpense) => [
-  e.date, e.description, e.category, e.amount, e.paidBy, e.method, nowStamp(), e.origin ?? "", e.receipt ?? "",
+  e.date, e.description, e.category, e.amount, e.paidBy, e.method, nowStamp(), e.origin ?? "", e.receipt ?? "", e.card ?? "",
 ];
 
 export async function addExpense(e: NewExpense) {
@@ -65,7 +66,7 @@ export async function addExpense(e: NewExpense) {
 export async function addExpenses(list: NewExpense[]) {
   if (!list.length) return;
   await ensureSheet(SHEET_EXPENSES, EXPENSE_HEADERS);
-  await appendValues(`${q(SHEET_EXPENSES)}!A:I`, list.map(row));
+  await appendValues(`${q(SHEET_EXPENSES)}!A:J`, list.map(row));
 }
 
 function rowToExpense(r: unknown[], row: number): Expense | null {
@@ -80,12 +81,13 @@ function rowToExpense(r: unknown[], row: number): Expense | null {
     paidBy: String(r[4] ?? ""),
     method: String(r[5] ?? ""),
     origin: String(r[7] ?? "") || undefined,
+    card: String(r[9] ?? "") || undefined,
     receipt: String(r[8] ?? "") || undefined,
   };
 }
 
 export async function getExpense(row: number): Promise<Expense | null> {
-  const [r] = await getValues(`${q(SHEET_EXPENSES)}!A${row}:I${row}`);
+  const [r] = await getValues(`${q(SHEET_EXPENSES)}!A${row}:J${row}`);
   return r ? rowToExpense(r, row) : null;
 }
 
@@ -102,6 +104,7 @@ export async function updateExpense(row: number, expected: { date: string; amoun
     [e.date, e.description, e.category, e.amount, e.paidBy, e.method],
   ]);
   if (e.receipt !== undefined) await updateValues(`${q(SHEET_EXPENSES)}!I${row}`, [[e.receipt]]);
+  if (e.card !== undefined) await updateValues(`${q(SHEET_EXPENSES)}!J${row}`, [[e.card]]);
 }
 
 export async function deleteExpense(row: number, expected: { date: string; amount: number }) {
