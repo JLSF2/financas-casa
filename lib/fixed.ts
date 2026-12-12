@@ -1,0 +1,86 @@
+import { addExpenses, listExpenses, type NewExpense } from "./data";
+import { daysInMonth, todayISO } from "./dates";
+import { getValues, updateValues } from "./sheets";
+import { ensureSheet, num, q } from "./store";
+
+export const SHEET_FIXED = "Fixos";
+const HEAD = ["ID", "Descrição", "Categoria", "Valor (R$)", "Dia do mês", "Quem paga", "Forma de pagamento", "Ativo", "Último mês lançado"];
+
+export type Fixed = {
+  row: number;
+  id: string;
+  description: string;
+  category: string;
+  amount: number;
+  day: number;
+  paidBy: string;
+  method: string;
+  active: boolean;
+  lastMonth: string;
+};
+
+export async function listFixed(): Promise<Fixed[]> {
+  await ensureSheet(SHEET_FIXED, HEAD);
+  const rows = await getValues(`${q(SHEET_FIXED)}!A2:I`);
+  const out: Fixed[] = [];
+  rows.forEach((r, i) => {
+    if (!r[1]) return;
+    out.push({
+      row: i + 2,
+      id: String(r[0] || `L${i + 2}`),
+      description: String(r[1]),
+      category: String(r[2] ?? "Outros") || "Outros",
+      amount: num(r[3]),
+      day: Math.min(Math.max(Math.round(num(r[4])) || 1, 1), 31),
+      paidBy: String(r[5] ?? ""),
+      method: String(r[6] ?? ""),
+      active: !/^(n|não|nao|false|0)$/i.test(String(r[7] ?? "Sim").trim()),
+      lastMonth: String(r[8] ?? ""),
+    });
+  });
+  return out;
+}
+
+export async function saveFixed(f: Omit<Fixed, "row" | "id" | "lastMonth"> & { row?: number }) {
+  await ensureSheet(SHEET_FIXED, HEAD);
+  const values = [f.description, f.category, f.amount, f.day, f.paidBy, f.method, f.active ? "Sim" : "Não"];
+  if (f.row) {
+    await updateValues(`${q(SHEET_FIXED)}!B${f.row}:H${f.row}`, [values]);
+    return;
+  }
+  const rows = await getValues(`${q(SHEET_FIXED)}!A:A`);
+  const row = rows.length + 1;
+  const id = Math.random().toString(36).slice(2, 8);
+  // "Último mês lançado" começa vazio: o gasto entra no mês atual se o dia já passou.
+  await updateValues(`${q(SHEET_FIXED)}!A${row}:I${row}`, [[id, ...values, ""]]);
+}
+
+/** Lança os gastos fixos do mês cujo dia já chegou. Pode rodar várias vezes sem duplicar. */
+export async function runFixed(today = todayISO()): Promise<NewExpense[]> {
+  const month = today.slice(0, 7);
+  const dayNow = Number(today.slice(8, 10));
+  const fixed = (await listFixed()).filter((f) => f.active && f.lastMonth < month);
+  if (!fixed.length) return [];
+  const existing = new Set((await listExpenses(month)).map((e) => e.origin).filter(Boolean));
+  const toAdd: NewExpense[] = [];
+  const done: Fixed[] = [];
+  for (const f of fixed) {
+    const day = Math.min(f.day, daysInMonth(month));
+    if (dayNow < day) continue;
+    const origin = `fixo:${f.id}:${month}`;
+    done.push(f);
+    if (existing.has(origin)) continue;
+    toAdd.push({
+      date: `${month}-${String(day).padStart(2, "0")}`,
+      description: f.description,
+      category: f.category,
+      amount: f.amount,
+      paidBy: f.paidBy,
+      method: f.method,
+      origin,
+    });
+  }
+  await addExpenses(toAdd);
+  for (const f of done) await updateValues(`${q(SHEET_FIXED)}!I${f.row}`, [[month]]);
+  return toAdd;
+}

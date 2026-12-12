@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 const ITEMS = [
+  { href: "/fixos", icon: "↻", title: "Gastos fixos", sub: "Aluguel, internet, assinaturas lançados todo mês" },
   { href: "/orcamento", icon: "◉", title: "Orçamento e limites", sub: "Orçamento do mês e limite por categoria" },
 ];
 

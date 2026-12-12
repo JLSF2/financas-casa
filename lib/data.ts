@@ -5,7 +5,7 @@ export const SHEET_EXPENSES = "Lançamentos";
 export const SHEET_BUDGET = "Orçamento";
 export const SHEET_CATEGORIES = "Categorias";
 
-const q = (s: string) => `'${s}'`;
+import { ensureSheet, q } from "./store";
 
 export type Expense = {
   row: number; // linha na planilha (para excluir)
@@ -15,9 +15,15 @@ export type Expense = {
   amount: number;
   paidBy: string;
   method: string;
+  origin?: string; // coluna H: "fixo:<id>:<mês>" ou "parc:<grupo>:<n>/<total>"
+  receipt?: string; // coluna I: caminho do comprovante no Vercel Blob
 };
 
 export type NewExpense = Omit<Expense, "row">;
+
+export const EXPENSE_HEADERS = [
+  "Data", "Descrição", "Categoria", "Valor (R$)", "Quem pagou", "Forma de pagamento", "Registrado em", "Origem", "Comprovante",
+];
 
 function toISO(v: unknown): string | null {
   if (typeof v === "number") return serialToISO(v);
@@ -39,7 +45,7 @@ function toNumber(v: unknown): number {
 }
 
 export async function listExpenses(month?: string): Promise<Expense[]> {
-  const rows = await getValues(`${q(SHEET_EXPENSES)}!A2:F`);
+  const rows = await getValues(`${q(SHEET_EXPENSES)}!A2:I`);
   const out: Expense[] = [];
   rows.forEach((r, i) => {
     const e = rowToExpense(r, i + 2);
@@ -48,10 +54,18 @@ export async function listExpenses(month?: string): Promise<Expense[]> {
   return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.row - a.row));
 }
 
+const row = (e: NewExpense) => [
+  e.date, e.description, e.category, e.amount, e.paidBy, e.method, nowStamp(), e.origin ?? "", e.receipt ?? "",
+];
+
 export async function addExpense(e: NewExpense) {
-  await appendValues(`${q(SHEET_EXPENSES)}!A:G`, [
-    [e.date, e.description, e.category, e.amount, e.paidBy, e.method, nowStamp()],
-  ]);
+  await addExpenses([e]);
+}
+
+export async function addExpenses(list: NewExpense[]) {
+  if (!list.length) return;
+  await ensureSheet(SHEET_EXPENSES, EXPENSE_HEADERS);
+  await appendValues(`${q(SHEET_EXPENSES)}!A:I`, list.map(row));
 }
 
 function rowToExpense(r: unknown[], row: number): Expense | null {
@@ -65,11 +79,13 @@ function rowToExpense(r: unknown[], row: number): Expense | null {
     amount: toNumber(r[3]),
     paidBy: String(r[4] ?? ""),
     method: String(r[5] ?? ""),
+    origin: String(r[7] ?? "") || undefined,
+    receipt: String(r[8] ?? "") || undefined,
   };
 }
 
 export async function getExpense(row: number): Promise<Expense | null> {
-  const [r] = await getValues(`${q(SHEET_EXPENSES)}!A${row}:F${row}`);
+  const [r] = await getValues(`${q(SHEET_EXPENSES)}!A${row}:I${row}`);
   return r ? rowToExpense(r, row) : null;
 }
 
@@ -85,6 +101,7 @@ export async function updateExpense(row: number, expected: { date: string; amoun
   await updateValues(`${q(SHEET_EXPENSES)}!A${row}:F${row}`, [
     [e.date, e.description, e.category, e.amount, e.paidBy, e.method],
   ]);
+  if (e.receipt !== undefined) await updateValues(`${q(SHEET_EXPENSES)}!I${row}`, [[e.receipt]]);
 }
 
 export async function deleteExpense(row: number, expected: { date: string; amount: number }) {

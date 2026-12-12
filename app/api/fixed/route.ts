@@ -1,0 +1,40 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { listFixed, runFixed, saveFixed } from "@/lib/fixed";
+import { fail } from "@/lib/http";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  try {
+    return NextResponse.json({ fixed: await listFixed() });
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const b = await req.json();
+    if (b.action === "run") {
+      const added = await runFixed();
+      return NextResponse.json({ added });
+    }
+    const amount = Number(b.amount);
+    const description = String(b.description ?? "").trim().slice(0, 200);
+    if (!description) return fail("Descreva o gasto fixo", 400);
+    if (!isFinite(amount) || amount <= 0) return fail("Valor inválido", 400);
+    await saveFixed({
+      row: Number.isInteger(b.row) && b.row >= 2 ? b.row : undefined,
+      description,
+      category: String(b.category ?? "Outros").slice(0, 60),
+      amount: Math.round(amount * 100) / 100,
+      day: Math.min(Math.max(Math.round(Number(b.day)) || 1, 1), 31),
+      paidBy: String(b.paidBy ?? "").slice(0, 60),
+      method: String(b.method ?? "").slice(0, 40),
+      active: b.active !== false,
+    });
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    return fail(e);
+  }
+}

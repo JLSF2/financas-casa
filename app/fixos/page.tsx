@@ -1,0 +1,156 @@
+"use client";
+import { useEffect, useState } from "react";
+import MoneyInput, { toCents } from "@/components/MoneyInput";
+import { brl } from "@/components/format";
+
+type Fixed = {
+  row: number; id: string; description: string; category: string; amount: number;
+  day: number; paidBy: string; method: string; active: boolean; lastMonth: string;
+};
+type Config = { categories: string[]; people: string[]; methods: string[] };
+const METHODS = ["Pix", "Cartão", "Dinheiro", "Mensalidade"];
+const empty = { description: "", category: "", cents: 0, day: 5, paidBy: "", method: "Pix", active: true };
+
+export default function Fixos() {
+  const [list, setList] = useState<Fixed[] | null>(null);
+  const [config, setConfig] = useState<Config | null>(null);
+  const [editing, setEditing] = useState<number | "new" | null>(null);
+  const [f, setF] = useState(empty);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    const r = await fetch("/api/fixed", { cache: "no-store" });
+    const j = await r.json();
+    if (r.ok) setList(j.fixed);
+    else setMsg(j.error);
+  }
+  useEffect(() => {
+    load();
+    fetch("/api/config").then((r) => r.json()).then(setConfig).catch(() => {});
+  }, []);
+
+  function open(x: Fixed | null) {
+    setMsg(null);
+    if (!x) {
+      setF({ ...empty, category: config?.categories[0] ?? "Outros", paidBy: config?.people[0] ?? "" });
+      setEditing("new");
+    } else {
+      setF({ description: x.description, category: x.category, cents: toCents(x.amount), day: x.day,
+        paidBy: x.paidBy, method: x.method, active: x.active });
+      setEditing(x.row);
+    }
+  }
+
+  async function save(ev: React.FormEvent) {
+    ev.preventDefault();
+    if (f.cents <= 0) return setMsg("Informe o valor.");
+    setBusy(true);
+    const r = await fetch("/api/fixed", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...f, amount: f.cents / 100, row: editing === "new" ? undefined : editing }),
+    });
+    const j = await r.json();
+    setBusy(false);
+    if (!r.ok) return setMsg(j.error);
+    setEditing(null);
+    load();
+  }
+
+  async function runNow() {
+    setBusy(true);
+    const r = await fetch("/api/fixed", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "run" }),
+    });
+    const j = await r.json();
+    setBusy(false);
+    setMsg(r.ok ? (j.added.length ? `${j.added.length} gasto(s) fixo(s) lançado(s) neste mês.` : "Nada pendente: os fixos deste mês já foram lançados ou o dia ainda não chegou.") : j.error);
+    load();
+  }
+
+  const total = (list ?? []).filter((x) => x.active).reduce((s, x) => s + x.amount, 0);
+
+  return (
+    <>
+      <header className="page-head">
+        <h1>Gastos fixos</h1>
+        {editing === null && <button className="chip on" onClick={() => open(null)}>+ Novo</button>}
+      </header>
+
+      {editing !== null ? (
+        <form className="card form" onSubmit={save}>
+          <label>Valor<MoneyInput className="big" cents={f.cents} onChange={(c) => setF({ ...f, cents: c })} /></label>
+          <label>Descrição
+            <input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })}
+              placeholder="Ex.: Aluguel, Internet, Netflix" required maxLength={200} />
+          </label>
+          <div className="row2">
+            <label>Categoria
+              <select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
+                {(config?.categories ?? [f.category]).map((c) => <option key={c}>{c}</option>)}
+              </select>
+            </label>
+            <label>Dia do mês
+              <input type="number" inputMode="numeric" min={1} max={31} value={f.day}
+                onChange={(e) => setF({ ...f, day: Number(e.target.value) })} />
+            </label>
+          </div>
+          <fieldset>
+            <legend>Pagou como?</legend>
+            <div className="pay-grid">
+              {METHODS.map((m) => (
+                <button type="button" key={m} className={f.method === m ? "pay-btn on" : "pay-btn"}
+                  aria-pressed={f.method === m} onClick={() => setF({ ...f, method: m })}>{m}</button>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Quem paga</legend>
+            <div className="chips">
+              {(config?.people ?? []).map((p) => (
+                <button type="button" key={p} className={f.paidBy === p ? "chip on" : "chip"}
+                  aria-pressed={f.paidBy === p} onClick={() => setF({ ...f, paidBy: p })}>{p}</button>
+              ))}
+            </div>
+          </fieldset>
+          <label className="check">
+            <input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />
+            Ativo (lançar todo mês)
+          </label>
+          <button className="primary" disabled={busy}>{busy ? "Salvando..." : "Salvar"}</button>
+          <button type="button" className="link" onClick={() => setEditing(null)}>Cancelar</button>
+          {msg && <div className="error">{msg}</div>}
+        </form>
+      ) : (
+        <>
+          <section className="card">
+            <p className="muted small" style={{ marginTop: 0 }}>
+              Cada gasto fixo ativo é lançado sozinho todo mês, no dia escolhido, às 8h. Se algum dia ficar para trás,
+              toque em &quot;Lançar pendentes&quot;.
+            </p>
+            {list === null && <p className="muted">Carregando...</p>}
+            {list?.length === 0 && <p className="muted">Nenhum gasto fixo ainda. Toque em &quot;+ Novo&quot;.</p>}
+            <ul className="list">
+              {list?.map((x) => (
+                <li key={x.row}>
+                  <button className="list-link plain" onClick={() => open(x)}>
+                    <div className="list-main">
+                      <div>{x.description}{!x.active && <span className="muted small"> (pausado)</span>}</div>
+                      <div className="muted small">Todo dia {x.day} · {x.category} · {x.method}{x.paidBy && ` · ${x.paidBy}`}</div>
+                    </div>
+                    <div className="num">{brl(x.amount)}</div>
+                    <span className="edit-hint" aria-hidden>›</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {total > 0 && <p className="small"><strong>Total fixo por mês: {brl(total)}</strong></p>}
+          </section>
+          <button className="primary" style={{ width: "100%" }} disabled={busy} onClick={runNow}>Lançar pendentes agora</button>
+          {msg && <div className="card ok" style={{ marginTop: 14 }}>{msg}</div>}
+        </>
+      )}
+    </>
+  );
+}

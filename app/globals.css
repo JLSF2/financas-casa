@@ -207,3 +207,6 @@ button.danger { font: inherit; font-weight: 600; padding: 12px; border-radius: 1
 .menu .menu-icon { width: 32px; height: 32px; border-radius: 8px; background: var(--page); display: grid; place-items: center; font-size: 1.1rem; }
 .menu .menu-text { flex: 1; }
 .menu .menu-sub { display: block; font-size: .82rem; color: var(--text-2); }
+.list-link.plain { background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; padding: 0; width: 100%; }
+.check { flex-direction: row !important; align-items: center; gap: 10px !important; color: var(--text) !important; }
+.check input { width: 22px; height: 22px; }
