@@ -1,3 +1,4 @@
+import { createPrivateKey } from "node:crypto";
 import { JWT } from "google-auth-library";
 
 const API = "https://sheets.googleapis.com/v4/spreadsheets";
@@ -8,12 +9,56 @@ function env(name: string): string {
   return v;
 }
 
+/**
+ * Lê a chave privada aceitando os formatos que costumam ser colados na Vercel:
+ * PEM com quebras reais ou com "\n", entre aspas, com \r\n, o JSON inteiro
+ * da conta de serviço, ou tudo isso em base64.
+ */
+export function normalizePrivateKey(raw: string): { key: string; email?: string } {
+  let v = raw.trim();
+  if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
+    v = v.slice(1, -1).trim();
+  }
+  if (!v.includes("-----BEGIN") && !v.startsWith("{") && /^[A-Za-z0-9+/=\s]+$/.test(v)) {
+    const decoded = Buffer.from(v.replace(/\s+/g, ""), "base64").toString("utf8").trim();
+    if (decoded.includes("-----BEGIN") || decoded.startsWith("{")) v = decoded;
+  }
+  let email: string | undefined;
+  if (v.startsWith("{")) {
+    const json = JSON.parse(v) as { private_key?: string; client_email?: string };
+    if (!json.private_key) throw new Error("GOOGLE_PRIVATE_KEY: o JSON não tem o campo private_key");
+    v = json.private_key;
+    email = json.client_email;
+  }
+  v = v.replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n").replace(/\r\n?/g, "\n");
+  const m = v.match(/-----BEGIN ([A-Z ]*PRIVATE KEY)-----([\s\S]*?)-----END \1-----/);
+  if (!m) {
+    throw new Error(
+      "GOOGLE_PRIVATE_KEY inválida: cole o campo private_key do JSON (começa com -----BEGIN PRIVATE KEY-----)",
+    );
+  }
+  // Remonta o PEM com linhas de 64 caracteres, descartando espaços perdidos.
+  const body = m[2].replace(/[^A-Za-z0-9+/=]/g, "");
+  const lines = body.match(/.{1,64}/g) ?? [];
+  const key = `-----BEGIN ${m[1]}-----\n${lines.join("\n")}\n-----END ${m[1]}-----\n`;
+  try {
+    createPrivateKey(key);
+  } catch {
+    throw new Error(
+      "GOOGLE_PRIVATE_KEY não pôde ser lida. Cole de novo o campo private_key do JSON inteiro, de -----BEGIN até -----END PRIVATE KEY-----",
+    );
+  }
+  return { key, email };
+}
+
 let client: JWT | null = null;
 function auth(): JWT {
   if (!client) {
+    const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON ?? env("GOOGLE_PRIVATE_KEY");
+    const { key, email } = normalizePrivateKey(raw);
     client = new JWT({
-      email: env("GOOGLE_SERVICE_ACCOUNT_EMAIL"),
-      key: env("GOOGLE_PRIVATE_KEY").replace(/\\n/g, "\n"),
+      email: (process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL ?? "").trim().replace(/^"|"$/g, "") || email || env("GOOGLE_SERVICE_ACCOUNT_EMAIL"),
+      key,
       scopes: ["https://www.googleapis.com/auth/spreadsheets"],
     });
   }

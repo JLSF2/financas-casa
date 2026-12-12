@@ -24,7 +24,7 @@ App web (Next.js) para lançar os gastos do dia a dia, acompanhar o orçamento m
 3. Em Settings > Environment Variables cadastre as variáveis do `.env.example`:
    - `SPREADSHEET_ID`
    - `GOOGLE_SERVICE_ACCOUNT_EMAIL` (campo `client_email` do JSON)
-   - `GOOGLE_PRIVATE_KEY` (campo `private_key` do JSON)
+   - `GOOGLE_PRIVATE_KEY` (campo `private_key` do JSON). Se der erro de chave, apague as duas variáveis acima e crie só `GOOGLE_SERVICE_ACCOUNT_JSON` com o conteúdo inteiro do arquivo JSON.
    - `APP_PIN` (o PIN que vocês vão digitar para entrar)
    - `PEOPLE` (ex.: `Leo,Ana`)
 4. Faça o deploy.
