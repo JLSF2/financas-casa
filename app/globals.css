@@ -210,3 +210,5 @@ button.danger { font: inherit; font-weight: 600; padding: 12px; border-radius: 1
 .list-link.plain { background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; padding: 0; width: 100%; }
 .check { flex-direction: row !important; align-items: center; gap: 10px !important; color: var(--text) !important; }
 .check input { width: 22px; height: 22px; }
+.inline-select { margin-top: 10px; flex-direction: row !important; align-items: center; gap: 10px !important; }
+.inline-select select { flex: 1; }

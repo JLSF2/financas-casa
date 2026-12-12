@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { addExpense, deleteExpense, getBudget, getExpense, listExpenses, updateExpense, type NewExpense } from "@/lib/data";
+import { addExpense, addExpenses, deleteExpense, getBudget, getExpense, listExpenses, updateExpense, type NewExpense } from "@/lib/data";
 import { currentMonth, isISODate, isMonth } from "@/lib/dates";
 import { fail } from "@/lib/http";
+import { splitInstallments } from "@/lib/installments";
 import { limitAlerts, listLimits } from "@/lib/limits";
 
 export const dynamic = "force-dynamic";
@@ -44,8 +45,17 @@ function parseBody(b: Record<string, unknown>): NewExpense | string {
 
 export async function POST(req: NextRequest) {
   try {
-    const e = parseBody(await req.json());
+    const b = await req.json();
+    const e = parseBody(b);
     if (typeof e === "string") return fail(e, 400);
+    const n = Math.round(Number(b.installments) || 1);
+    if (n > 1 && n <= 48) {
+      await addExpenses(splitInstallments(e, n));
+      return NextResponse.json(
+        { ok: true, installments: n, alert: await alertFor(e.category, e.date.slice(0, 7)) },
+        { status: 201 },
+      );
+    }
     await addExpense(e);
     return NextResponse.json({ ok: true, alert: await alertFor(e.category, e.date.slice(0, 7)) }, { status: 201 });
   } catch (e) {

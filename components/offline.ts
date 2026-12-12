@@ -10,6 +10,7 @@ export type Pending = {
   amount: number;
   paidBy: string;
   method: string;
+  installments?: number;
 };
 
 export function getPending(): Pending[] {

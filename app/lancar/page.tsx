@@ -32,6 +32,8 @@ function ExpenseForm() {
   const [paidBy, setPaidBy] = useState("");
   const [method, setMethod] = useState("Pix");
   const [original, setOriginal] = useState<Original | null>(null);
+  const [installments, setInstallments] = useState(1);
+  const [origin, setOrigin] = useState("");
   const [loadingEdit, setLoadingEdit] = useState(!!editRow);
   const [msg, setMsg] = useState<{ kind: "ok" | "err" | "warn"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -74,6 +76,7 @@ function ExpenseForm() {
         setPaidBy(e.paidBy);
         setMethod(legacyMethod(e.method));
         setOriginal({ row: e.row, date: e.date, amount: e.amount });
+        setOrigin(e.origin ?? "");
       })
       .catch((e) => setMsg({ kind: "err", text: e.message || "Erro ao carregar o lançamento" }))
       .finally(() => setLoadingEdit(false));
@@ -87,7 +90,8 @@ function ExpenseForm() {
       return;
     }
     const value = cents / 100;
-    const body = { date, amount: value, description: description.trim(), category, paidBy, method };
+    const parc = !original && method === "Cartão" && installments > 1 ? installments : 1;
+    const body = { date, amount: value, description: description.trim(), category, paidBy, method, installments: parc };
     setBusy(true);
     setMsg(null);
 
@@ -113,7 +117,9 @@ function ExpenseForm() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw Object.assign(new Error(json.error ?? "Erro ao salvar"), { server: true });
-      let text = `Salvo: ${body.description} ${brl(value)}`;
+      let text = parc > 1
+        ? `Salvo: ${body.description} em ${parc}x de ${brl(value / parc)} (uma parcela por mês)`
+        : `Salvo: ${body.description} ${brl(value)}`;
       const a = json.alert as { category: string; spent: number; limit: number; pct: number } | null;
       if (a) {
         text += a.pct > 1
@@ -132,6 +138,7 @@ function ExpenseForm() {
     }
     setCents(0);
     setDescription("");
+    setInstallments(1);
     setBusy(false);
     amountRef.current?.focus();
   }
@@ -163,8 +170,14 @@ function ExpenseForm() {
         <div className="card muted">Carregando...</div>
       ) : (
         <form className="card form" onSubmit={submit}>
+          {origin.startsWith("parc:") && (
+            <div className="muted small">Parcela {origin.split(":")[2]}. As alterações valem só para esta parcela.</div>
+          )}
+          {origin.startsWith("fixo:") && (
+            <div className="muted small">Lançado automaticamente pelos gastos fixos.</div>
+          )}
           <label>
-            Valor
+            {method === "Cartão" && installments > 1 && !editing ? "Valor total da compra" : "Valor"}
             <MoneyInput ref={amountRef} className="big" cents={cents} onChange={setCents} autoFocus={!editing} />
           </label>
           <label>
@@ -190,6 +203,18 @@ function ExpenseForm() {
                 </button>
               ))}
             </div>
+            {method === "Cartão" && !editing && (
+              <label className="inline-select">
+                Parcelas
+                <select value={installments} onChange={(e) => setInstallments(Number(e.target.value))}>
+                  {Array.from({ length: 24 }, (_, i) => i + 1).map((n) => (
+                    <option key={n} value={n}>
+                      {n === 1 ? "À vista" : `${n}x${cents ? ` de ${brl(cents / 100 / n)}` : ""}`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {!METHODS.some((m) => m.id === method) && method && (
               <div className="muted small">Registrado como &quot;{method}&quot;. Escolha uma opção para atualizar.</div>
             )}
