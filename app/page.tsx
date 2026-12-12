@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import MonthPicker from "@/components/MonthPicker";
 import { BudgetMeter, CategoryBars, DailyColumns } from "@/components/Charts";
+import WhoPaid from "@/components/WhoPaid";
 import { brl, dateBR, todayLocal } from "@/components/format";
 
 type Expense = {
@@ -14,6 +15,19 @@ export default function Dashboard() {
   const [month, setMonth] = useState(() => todayLocal().slice(0, 7));
   const [data, setData] = useState<{ budget: number; expenses: Expense[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [peopleList, setPeopleList] = useState<string[]>([]);
+
+  useEffect(() => {
+    const cached = localStorage.getItem("casa-financas:config");
+    if (cached) setPeopleList(JSON.parse(cached).people ?? []);
+    fetch("/api/config")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((c) => {
+        localStorage.setItem("casa-financas:config", JSON.stringify(c));
+        setPeopleList(c.people ?? []);
+      })
+      .catch(() => {});
+  }, []);
 
   const load = useCallback(async () => {
     setError(null);
@@ -36,13 +50,17 @@ export default function Dashboard() {
     if (!data) return null;
     const spent = data.expenses.reduce((s, e) => s + e.amount, 0);
     const byCat = new Map<string, number>();
-    const byPerson = new Map<string, number>();
+    const byPerson = new Map<string, { value: number; count: number }>(
+      peopleList.map((p) => [p, { value: 0, count: 0 }]),
+    );
     const [y, m] = month.split("-").map(Number);
     const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
     const daily = Array(days).fill(0) as number[];
     for (const e of data.expenses) {
       byCat.set(e.category, (byCat.get(e.category) ?? 0) + e.amount);
-      if (e.paidBy) byPerson.set(e.paidBy, (byPerson.get(e.paidBy) ?? 0) + e.amount);
+      const who = e.paidBy || "Sem nome";
+      const cur = byPerson.get(who) ?? { value: 0, count: 0 };
+      byPerson.set(who, { value: cur.value + e.amount, count: cur.count + 1 });
       daily[Number(e.date.slice(8, 10)) - 1] += e.amount;
     }
     const today = todayLocal();
@@ -55,10 +73,10 @@ export default function Dashboard() {
       perDay: thisMonth && daysLeft > 0 && remaining > 0 ? remaining / daysLeft : null,
       daysLeft,
       cats: [...byCat].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value),
-      people: [...byPerson].sort((a, b) => b[1] - a[1]),
+      people: [...byPerson].map(([name, v]) => ({ name, ...v })),
       daily,
     };
-  }, [data, month]);
+  }, [data, month, peopleList]);
 
   async function remove(e: Expense) {
     if (!confirm(`Apagar "${e.description}" de ${brl(e.amount)}?`)) return;
@@ -108,16 +126,7 @@ export default function Dashboard() {
             )}
           </section>
 
-          {stats.people.length > 0 && (
-            <section className="tiles">
-              {stats.people.map(([name, v]) => (
-                <div className="card tile" key={name}>
-                  <div className="muted">{name}</div>
-                  <div className="tile-number">{brl(v)}</div>
-                </div>
-              ))}
-            </section>
-          )}
+          <WhoPaid people={stats.people} />
 
           <div className="grid">
             <section className="card">
