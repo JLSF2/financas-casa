@@ -5,7 +5,7 @@ import MonthPicker from "@/components/MonthPicker";
 import { BudgetMeter, CategoryBars, DailyColumns } from "@/components/Charts";
 import WhoPaid from "@/components/WhoPaid";
 import Delta from "@/components/Delta";
-import { brl, dateBR, todayLocal } from "@/components/format";
+import { brl, brl0, dateBR, todayLocal } from "@/components/format";
 
 type Expense = {
   row: number; date: string; description: string; category: string;
@@ -20,7 +20,7 @@ type Upcoming = {
 
 export default function Dashboard() {
   const [month, setMonth] = useState(() => todayLocal().slice(0, 7));
-  const [data, setData] = useState<{ budget: number; expenses: Expense[]; limits?: Record<string, number>; upcoming?: Upcoming[]; anomalies?: Anomaly[] } | null>(null);
+  const [data, setData] = useState<{ budget: number; expenses: Expense[]; limits?: Record<string, number>; upcoming?: Upcoming[]; anomalies?: Anomaly[]; forecast?: { projected: number; leftover: number; dailyRate: number; basis: string } | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [peopleList, setPeopleList] = useState<string[]>([]);
   const [summary, setSummary] = useState<{ week: number; prevWeek: number; topCategory: { name: string; value: number } | null } | null>(null);
@@ -131,6 +131,15 @@ export default function Dashboard() {
                   <div className="muted small">Já descontados {brl(stats.planned)} de gastos fixos a vencer</div>
                 )}
                 <BudgetMeter spent={stats.spent} budget={data.budget} />
+                {data.forecast && (
+                  <div className={`forecast ${data.forecast.leftover < 0 ? "neg" : ""}`}
+                    title={`Gastos do dia a dia em ${brl(data.forecast.dailyRate)}/dia, mais fixos e parcelas do mês. Previsão de gasto total: ${brl(data.forecast.projected)}.`}>
+                    {data.forecast.leftover >= 0
+                      ? <>No ritmo atual, sobram <strong>~{brl0(data.forecast.leftover)}</strong> no fim do mês</>
+                      : <>No ritmo atual, faltam <strong>~{brl0(-data.forecast.leftover)}</strong> no fim do mês</>}
+                    {data.forecast.basis !== "ritmo" && <span className="muted"> (estimativa inicial, usa a média dos meses anteriores)</span>}
+                  </div>
+                )}
                 {stats.perDay !== null && (
                   <div className="hint">
                     Dá para gastar <strong>{brl(stats.perDay)}</strong> por dia nos {stats.daysLeft} dias que faltam.

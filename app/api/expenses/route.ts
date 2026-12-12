@@ -6,6 +6,7 @@ import { splitInstallments } from "@/lib/installments";
 import { limitAlerts, listLimits } from "@/lib/limits";
 import { upcomingFixed } from "@/lib/fixed";
 import { findAnomalies } from "@/lib/anomalies";
+import { forecastMonth } from "@/lib/forecast";
 import { todayISO } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +29,8 @@ export async function GET(req: NextRequest) {
     const anomalies = findAnomalies(all, month, todayISO());
     const origins = new Set(expenses.map((e) => e.origin).filter(Boolean) as string[]);
     const upcoming = await upcomingFixed(month, origins).catch(() => []);
-    return NextResponse.json({ month, budget, expenses, limits, upcoming, anomalies });
+    const forecast = forecastMonth(all, month, todayISO(), budget, upcoming.reduce((s, u) => s + u.amount, 0));
+    return NextResponse.json({ month, budget, expenses, limits, upcoming, anomalies, forecast });
   } catch (e) {
     return fail(e);
   }

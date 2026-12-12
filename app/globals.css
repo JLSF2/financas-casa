@@ -248,3 +248,5 @@ button.danger { font: inherit; font-weight: 600; padding: 12px; border-radius: 1
 .hour { font: inherit; font-size: 13px; padding: 7px 0; border-radius: 8px; border: 1px solid var(--grid); background: var(--surface); color: var(--text); cursor: pointer; }
 .hour.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .hour:disabled { opacity: .55; cursor: default; }
+.forecast { margin-top: 8px; font-size: .92rem; }
+.forecast.neg strong { color: var(--critical); }
