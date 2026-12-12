@@ -3,9 +3,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 const ITEMS = [
-  { href: "/fatura", icon: "▭", title: "Fatura do cartão", sub: "Gastos no cartão agrupados pela fatura" },
-  { href: "/fixos", icon: "↻", title: "Gastos fixos", sub: "Aluguel, internet, assinaturas lançados todo mês" },
   { href: "/orcamento", icon: "◉", title: "Orçamento e limites", sub: "Orçamento do mês e limite por categoria" },
+  { href: "/fixos", icon: "↻", title: "Gastos fixos", sub: "Aluguel, internet, assinaturas lançados todo mês" },
+  { href: "/fatura", icon: "▭", title: "Fatura do cartão", sub: "Gastos no cartão agrupados pela fatura" },
+  { href: "/notificacoes", icon: "✉", title: "Resumo semanal", sub: "Notificação no celular toda segunda-feira" },
 ];
 
 export default function Mais() {

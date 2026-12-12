@@ -203,7 +203,7 @@ button.danger { font: inherit; font-weight: 600; padding: 12px; border-radius: 1
 .limit-row .money-prefix { left: 10px; font-size: .9rem; }
 .menu { list-style: none; margin: 0; padding: 0; }
 .menu li a, .menu li button { display: flex; align-items: center; gap: 12px; padding: 14px 4px; border-top: 1px solid var(--grid); color: var(--text); text-decoration: none; font: inherit; width: 100%; background: none; border-left: 0; border-right: 0; border-bottom: 0; cursor: pointer; text-align: left; }
-.menu li:first-child a { border-top: 0; }
+.menu li:first-child > * { border-top: 0; }
 .menu .menu-icon { width: 32px; height: 32px; border-radius: 8px; background: var(--page); display: grid; place-items: center; font-size: 1.1rem; }
 .menu .menu-text { flex: 1; }
 .menu .menu-sub { display: block; font-size: .82rem; color: var(--text-2); }
@@ -218,3 +218,5 @@ button.danger { font: inherit; font-weight: 600; padding: 12px; border-radius: 1
 .photo-btn { flex-direction: row !important; justify-content: center; align-items: center; gap: 8px !important; padding: 12px; border: 2px dashed var(--grid); border-radius: 12px; color: var(--text) !important; cursor: pointer; font-weight: 600; }
 .receipt { display: flex; align-items: center; gap: 12px; }
 .receipt img { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; border: 1px solid var(--grid); }
+.week { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.week-side { text-align: left; display: flex; flex-direction: column; gap: 4px; }

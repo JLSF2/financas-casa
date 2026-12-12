@@ -4,11 +4,17 @@ App web (Next.js) para lançar os gastos do dia a dia, acompanhar o orçamento m
 
 ## Como funciona
 
-- **Lançar**: valor, descrição, categoria, data, forma de pagamento e quem pagou. Cada lançamento vira uma linha na aba `Lançamentos`.
-- **Orçamento**: define quanto a casa pode gastar em cada mês (aba `Orçamento`). O painel desconta os gastos desse valor.
-- **Painel**: quanto ainda pode gastar, quanto dá para gastar por dia até o fim do mês, gasto por categoria, por dia e por pessoa, e a lista de lançamentos (com opção de apagar).
+- **Lançar**: valor (formato de moeda automático), descrição, categoria, Pix/Cartão/Dinheiro/Mensalidade, data, quem pagou e foto do comprovante. No cartão dá para parcelar em até 24x (uma linha por mês).
+- **Painel**: quanto ainda pode gastar, quanto dá por dia, últimos 7 dias, quem pagou (acerto meio a meio), gastos por categoria com limites, por dia e a lista de lançamentos (toque para editar ou apagar).
+- **Evolução**: totais por mês num período, variação mês a mês e por categoria.
+- **Mais**:
+  - *Orçamento e limites*: orçamento do mês e limite por categoria (alerta a partir de 80%).
+  - *Gastos fixos*: aluguel, internet, assinaturas... lançados sozinhos todo mês no dia escolhido.
+  - *Fatura do cartão*: gastos no cartão agrupados pelo dia de fechamento.
+  - *Resumo semanal*: notificação no celular toda segunda às 8h.
 - **Sem internet**: o app abre offline e guarda os lançamentos no celular até a conexão voltar.
-- **Categorias**: edite a aba `Categorias` da planilha; o app lê de lá.
+
+O app cria sozinho as abas que precisar na planilha: `Limites`, `Fixos`, `Config` e `Notificações`, além das colunas `Origem` e `Comprovante` em `Lançamentos`.
 
 ## Configuração (uma vez)
 
@@ -29,8 +35,16 @@ App web (Next.js) para lançar os gastos do dia a dia, acompanhar o orçamento m
    - `PEOPLE` (ex.: `Leo,Ana`)
 4. Faça o deploy.
 
-### 3. iPhone
+### 3. Comprovantes (fotos)
+Na Vercel, abra o projeto > **Storage** > **Create** > **Blob**, escolha acesso **Private** e conecte ao projeto. Isso cria a variável `BLOB_READ_WRITE_TOKEN` sozinha. Faça um redeploy.
+
+### 4. Gastos fixos e resumo semanal (cron)
+O `vercel.json` agenda uma tarefa diária às 8h (Brasília). Recomendado: crie a variável `CRON_SECRET` na Vercel com um texto aleatório longo; a Vercel usa ela para chamar a tarefa e ninguém mais consegue.
+As chaves das notificações são geradas pelo app e guardadas na aba `Config` (ou defina `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`).
+
+### 5. iPhone
 Abra o endereço do app no **Safari**, toque em Compartilhar > **Adicionar à Tela de Início**. Ele abre em tela cheia, como um app.
+Para receber o resumo semanal (iOS 16.4 ou mais novo), abra o app pelo ícone, vá em Mais > Resumo semanal e toque em **Ativar notificações**. Cada um ativa no próprio celular.
 
 ## Rodar localmente
 ```bash

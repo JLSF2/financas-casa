@@ -4,6 +4,7 @@ import Link from "next/link";
 import MonthPicker from "@/components/MonthPicker";
 import { BudgetMeter, CategoryBars, DailyColumns } from "@/components/Charts";
 import WhoPaid from "@/components/WhoPaid";
+import Delta from "@/components/Delta";
 import { brl, dateBR, todayLocal } from "@/components/format";
 
 type Expense = {
@@ -16,6 +17,10 @@ export default function Dashboard() {
   const [data, setData] = useState<{ budget: number; expenses: Expense[]; limits?: Record<string, number> } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [peopleList, setPeopleList] = useState<string[]>([]);
+  const [summary, setSummary] = useState<{ week: number; prevWeek: number; topCategory: { name: string; value: number } | null } | null>(null);
+  useEffect(() => {
+    fetch("/api/summary", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then(setSummary).catch(() => {});
+  }, []);
 
   useEffect(() => {
     const cached = localStorage.getItem("casa-financas:config");
@@ -138,6 +143,23 @@ export default function Dashboard() {
                   );
                 })}
               </ul>
+            </section>
+          )}
+
+          {summary && month === todayLocal().slice(0, 7) && (
+            <section className="card week">
+              <div>
+                <div className="muted small">Últimos 7 dias</div>
+                <div className="tile-number">{brl(summary.week)}</div>
+              </div>
+              <div className="week-side">
+                {summary.prevWeek > 0 && (
+                  <div><Delta cur={summary.week} prev={summary.prevWeek} /> <span className="muted small">vs 7 dias antes</span></div>
+                )}
+                {summary.topCategory && (
+                  <div className="muted small">Mais gasto: {summary.topCategory.name} ({brl(summary.topCategory.value)})</div>
+                )}
+              </div>
             </section>
           )}
 
