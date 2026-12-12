@@ -212,3 +212,4 @@ button.danger { font: inherit; font-weight: 600; padding: 12px; border-radius: 1
 .check input { width: 22px; height: 22px; }
 .inline-select { margin-top: 10px; flex-direction: row !important; align-items: center; gap: 10px !important; }
 .inline-select select { flex: 1; }
+.bill-past { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--grid); }
