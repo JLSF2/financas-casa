@@ -259,3 +259,7 @@ button.danger { font: inherit; font-weight: 600; padding: 12px; border-radius: 1
 .place-bar span { display: block; height: 100%; background: var(--series); border-radius: 999px; }
 .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .row-between h2 { margin: 0; }
+.steps { padding-left: 20px; margin: 8px 0; display: flex; flex-direction: column; gap: 6px; }
+.steps code { background: var(--page); padding: 1px 5px; border-radius: 4px; }
+.try { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.try input { flex: 1; min-width: 0; }

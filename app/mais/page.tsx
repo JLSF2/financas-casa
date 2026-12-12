@@ -8,6 +8,7 @@ const ITEMS = [
   { href: "/fixos", icon: "↻", title: "Gastos fixos", sub: "Aluguel, internet, assinaturas lançados todo mês" },
   { href: "/fatura", icon: "▭", title: "Fatura do cartão", sub: "Gastos no cartão agrupados pela fatura" },
   { href: "/vencimentos", icon: "⏰", title: "Vencimentos", sub: "Contas e faturas a pagar, lembretes e marcar como pago" },
+  { href: "/iphone", icon: "◎", title: "Siri e widget", sub: "Lançar gasto falando e ver quanto falta na tela do iPhone" },
   { href: "/notificacoes", icon: "✉", title: "Notificações", sub: "Ativar no celular: lembretes e resumo semanal" },
 ];
 
