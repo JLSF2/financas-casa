@@ -213,3 +213,8 @@ button.danger { font: inherit; font-weight: 600; padding: 12px; border-radius: 1
 .inline-select { margin-top: 10px; flex-direction: row !important; align-items: center; gap: 10px !important; }
 .inline-select select { flex: 1; }
 .bill-past { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--grid); }
+
+/* Comprovante */
+.photo-btn { flex-direction: row !important; justify-content: center; align-items: center; gap: 8px !important; padding: 12px; border: 2px dashed var(--grid); border-radius: 12px; color: var(--text) !important; cursor: pointer; font-weight: 600; }
+.receipt { display: flex; align-items: center; gap: 12px; }
+.receipt img { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; border: 1px solid var(--grid); }

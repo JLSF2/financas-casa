@@ -40,6 +40,8 @@ function parseBody(b: Record<string, unknown>): NewExpense | string {
     amount: Math.round(amount * 100) / 100,
     paidBy: String(b.paidBy ?? "").slice(0, 60),
     method: String(b.method ?? "").slice(0, 40),
+    receipt: typeof b.receipt === "string" && /^(private|public):https:\/\//.test(b.receipt) ? b.receipt
+      : b.receipt === "" ? "" : undefined,
   };
 }
 

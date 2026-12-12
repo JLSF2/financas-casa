@@ -8,7 +8,7 @@ import { brl, dateBR, todayLocal } from "@/components/format";
 
 type Expense = {
   row: number; date: string; description: string; category: string;
-  amount: number; paidBy: string; method: string;
+  amount: number; paidBy: string; method: string; receipt?: string;
 };
 
 export default function Dashboard() {
@@ -169,6 +169,7 @@ export default function Dashboard() {
                         {dateBR(e.date)} · {e.category}{e.paidBy && ` · ${e.paidBy}`}{e.method && ` · ${e.method}`}
                       </div>
                     </div>
+                    {e.receipt && <span className="muted" title="Tem comprovante" aria-label="Tem comprovante">📎</span>}
                     <div className="num">{brl(e.amount)}</div>
                     <span className="edit-hint" aria-hidden>›</span>
                   </Link>

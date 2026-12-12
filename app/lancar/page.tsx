@@ -5,6 +5,7 @@ import Link from "next/link";
 import { brl, todayLocal } from "@/components/format";
 import { enqueue } from "@/components/offline";
 import MoneyInput, { toCents } from "@/components/MoneyInput";
+import { receiptUrl, uploadReceipt } from "@/components/receipt";
 
 type Config = { categories: string[]; people: string[]; methods: string[] };
 type Original = { row: number; date: string; amount: number };
@@ -34,6 +35,9 @@ function ExpenseForm() {
   const [original, setOriginal] = useState<Original | null>(null);
   const [installments, setInstallments] = useState(1);
   const [origin, setOrigin] = useState("");
+  const [receipt, setReceipt] = useState(""); // ref já salvo
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [loadingEdit, setLoadingEdit] = useState(!!editRow);
   const [msg, setMsg] = useState<{ kind: "ok" | "err" | "warn"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -77,6 +81,7 @@ function ExpenseForm() {
         setMethod(legacyMethod(e.method));
         setOriginal({ row: e.row, date: e.date, amount: e.amount });
         setOrigin(e.origin ?? "");
+        setReceipt(e.receipt ?? "");
       })
       .catch((e) => setMsg({ kind: "err", text: e.message || "Erro ao carregar o lançamento" }))
       .finally(() => setLoadingEdit(false));
@@ -94,6 +99,17 @@ function ExpenseForm() {
     const body = { date, amount: value, description: description.trim(), category, paidBy, method, installments: parc };
     setBusy(true);
     setMsg(null);
+
+    let receiptRef: string | undefined = original ? receipt : undefined;
+    if (photo) {
+      try {
+        receiptRef = await uploadReceipt(photo);
+      } catch (e) {
+        setBusy(false);
+        return setMsg({ kind: "err", text: `${(e as Error).message}. O gasto não foi salvo; tente de novo ou remova a foto.` });
+      }
+    }
+    Object.assign(body, receiptRef !== undefined ? { receipt: receiptRef } : {});
 
     if (original) {
       const res = await fetch("/api/expenses", {
@@ -139,6 +155,8 @@ function ExpenseForm() {
     setCents(0);
     setDescription("");
     setInstallments(1);
+    setPhoto(null);
+    setPhotoPreview(null);
     setBusy(false);
     amountRef.current?.focus();
   }
@@ -217,6 +235,31 @@ function ExpenseForm() {
             )}
             {!METHODS.some((m) => m.id === method) && method && (
               <div className="muted small">Registrado como &quot;{method}&quot;. Escolha uma opção para atualizar.</div>
+            )}
+          </fieldset>
+          <fieldset>
+            <legend>Comprovante (opcional)</legend>
+            {(photoPreview || receipt) ? (
+              <div className="receipt">
+                <a href={photoPreview ?? receiptUrl(receipt)} target="_blank" rel="noreferrer">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={photoPreview ?? receiptUrl(receipt)} alt="Comprovante" />
+                </a>
+                <button type="button" className="link" onClick={() => { setPhoto(null); setPhotoPreview(null); setReceipt(""); }}>
+                  Remover foto
+                </button>
+              </div>
+            ) : (
+              <label className="photo-btn">
+                <span aria-hidden>📷</span> Tirar ou escolher foto
+                <input type="file" accept="image/*" capture="environment" hidden
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    setPhoto(f);
+                    setPhotoPreview(URL.createObjectURL(f));
+                  }} />
+              </label>
             )}
           </fieldset>
           <label>
