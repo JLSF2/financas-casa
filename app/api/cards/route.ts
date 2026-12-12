@@ -24,6 +24,7 @@ export async function POST(req: NextRequest) {
       dueDay: Number(b.dueDay),
       remindDays: Array.isArray(b.remindDays) ? parseDays(b.remindDays.join(",")) : [],
       remindHours: hoursFromBody(b.remindHours),
+      notifyTurn: b.notifyTurn !== false,
     });
     return NextResponse.json({ ok: true, cards: await listCards() });
   } catch (e) {

@@ -53,7 +53,7 @@ export default function Vencimentos() {
 
   const open = (dues ?? []).filter((d) => !d.paid && d.daysLeft >= -10);
   const done = (dues ?? []).filter((d) => d.paid);
-  const total = open.filter((d) => d.daysLeft <= 30).reduce((s, d) => s + d.amount, 0);
+  const total = open.filter((d) => d.kind === "fixo" && d.daysLeft <= 30).reduce((s, d) => s + d.amount, 0);
 
   const item = (d: Due) => (
     <li key={d.key}>
@@ -67,7 +67,11 @@ export default function Vencimentos() {
             {dateBR(d.dueDate)} · {d.paid ? "pago" : when(d.daysLeft)}{d.who && ` · ${d.who}`}
           </div>
         </div>
-        <div className="num">{brl(d.amount)}</div>
+        {d.kind === "fixo"
+          ? <div className="num">{brl(d.amount)}</div>
+          : <div className="num muted small" title="Só os gastos da casa lançados neste cartão; a fatura real pode ter outras compras">
+              {d.amount > 0 ? <>{brl(d.amount)}<br />da casa</> : "fatura"}
+            </div>}
         <button className={d.paid ? "chip" : "chip on"} disabled={busy === d.key} onClick={() => toggle(d)}
           aria-label={d.paid ? `Desmarcar ${d.title} como pago` : `Marcar ${d.title} como pago`}>
           {d.paid ? "Desfazer" : "Paguei"}
@@ -82,7 +86,7 @@ export default function Vencimentos() {
       <header className="page-head"><h1>Vencimentos</h1></header>
 
       <section className="card">
-        <h2>A pagar{total > 0 && <span className="muted small"> · {brl(total)} nos próximos 30 dias</span>}</h2>
+        <h2>A pagar{total > 0 && <span className="muted small"> · {brl(total)} em contas fixas nos próximos 30 dias</span>}</h2>
         {dues === null && !msg && <p className="muted">Carregando...</p>}
         {dues && open.length === 0 && (
           <p className="muted">

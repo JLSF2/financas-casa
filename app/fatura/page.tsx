@@ -7,9 +7,9 @@ import { groupBills, type Bill, type CardExpense } from "@/components/bills";
 import ReminderDays from "@/components/ReminderDays";
 import { describeDays, describeHours, type ReminderHours } from "@/components/reminderRules";
 
-type Card = { row: number; id: string; name: string; owner: string; closingDay: number; dueDay: number; remindDays: number[]; remindHours: ReminderHours };
-type Form = { row?: number; name: string; owner: string; closingDay: string; dueDay: string; remindDays: number[]; remindHours: ReminderHours };
-const emptyForm: Form = { name: "", owner: "", closingDay: "", dueDay: "", remindDays: [], remindHours: { base: [], dueExtra: [] } };
+type Card = { row: number; id: string; name: string; owner: string; closingDay: number; dueDay: number; remindDays: number[]; remindHours: ReminderHours; notifyTurn: boolean };
+type Form = { row?: number; name: string; owner: string; closingDay: string; dueDay: string; remindDays: number[]; remindHours: ReminderHours; notifyTurn: boolean };
+const emptyForm: Form = { name: "", owner: "", closingDay: "", dueDay: "", remindDays: [], remindHours: { base: [], dueExtra: [] }, notifyTurn: true };
 
 function billsFor(card: Card, expenses: CardExpense[]) {
   const bills = groupBills(expenses, card.closingDay, card.dueDay);
@@ -99,7 +99,7 @@ export default function Fatura() {
       <header className="page-head">
         <h1>{form ? (form.row ? "Editar cartão" : "Novo cartão") : card ? card.name : "Fatura do cartão"}</h1>
         {card && !form && (
-          <button className="chip" onClick={() => setForm({ row: card.row, name: card.name, owner: card.owner, closingDay: String(card.closingDay), dueDay: String(card.dueDay), remindDays: card.remindDays ?? [], remindHours: card.remindHours ?? { base: [], dueExtra: [] } })}>
+          <button className="chip" onClick={() => setForm({ row: card.row, name: card.name, owner: card.owner, closingDay: String(card.closingDay), dueDay: String(card.dueDay), remindDays: card.remindDays ?? [], remindHours: card.remindHours ?? { base: [], dueExtra: [] }, notifyTurn: card.notifyTurn !== false })}>
             Editar cartão
           </button>
         )}
@@ -135,6 +135,10 @@ export default function Fatura() {
             </label>
           </div>
           <p className="muted small" style={{ margin: 0 }}>Compras até o dia do fechamento entram na fatura daquele mês; depois disso, na próxima.</p>
+          <label className="check">
+            <input type="checkbox" checked={form.notifyTurn} onChange={(e) => setForm({ ...form, notifyTurn: e.target.checked })} />
+            Avisar no dia em que o cartão vira (às 8h do dia seguinte ao fechamento)
+          </label>
           <fieldset>
             <legend>Lembrete da fatura</legend>
             <ReminderDays days={form.remindDays} hours={form.remindHours} onChange={(d, h) => setForm({ ...form, remindDays: d, remindHours: h })} />

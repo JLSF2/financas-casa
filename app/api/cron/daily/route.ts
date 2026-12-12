@@ -3,7 +3,7 @@ import { runFixed } from "@/lib/fixed";
 import { sendToAll } from "@/lib/push";
 import { weeklySummary } from "@/lib/summary";
 import { isCron } from "@/lib/cron";
-import { sendReminders } from "@/lib/reminders";
+import { sendCardTurnovers, sendReminders } from "@/lib/reminders";
 import { todayISO } from "@/lib/dates";
 import { REMINDER_HOURS } from "@/components/reminderRules";
 import { getConfig, setConfig } from "@/lib/store";
@@ -43,6 +43,7 @@ export async function GET(req: NextRequest) {
     else {
       await setConfig("lembrete_ultimo_envio", slot, "Último horário em que os lembretes foram enviados");
       out.reminders = await sendReminders(today, hour);
+      if (hour === 8) out.turnovers = await sendCardTurnovers(today);
     }
   } catch (e) {
     out.remindersError = String(e);

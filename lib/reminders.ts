@@ -85,10 +85,18 @@ export async function listDues(today = todayISO(), back = 10, ahead = 35): Promi
   const names = new Set(cards.map((c) => c.name));
   for (const c of cards) {
     const mine = cardExp.filter((e) => (e.card && names.has(e.card) ? e.card === c.name : cards.length === 1));
-    for (const b of groupBills(mine, c.closingDay, c.dueDay)) {
-      if (!b.dueDate || b.dueDate < from || b.dueDate > to || b.total <= 0) continue;
-      const key = `fatura:${c.id}:${b.closeMonth}`;
-      out.push({ key, kind: "fatura", title: `Fatura ${c.name}`, amount: Math.round(b.total * 100) / 100, dueDate: b.dueDate, who: c.owner, paid: paid.has(key), daysLeft: diffDays(today, b.dueDate), remindDays: c.remindDays, remindHours: c.remindHours });
+    // Toda fatura tem vencimento, mesmo sem compras da casa nela: o app só registra os gastos da casa,
+    // então o valor aqui é só a parte da casa (não é o total real da fatura).
+    const household = new Map(groupBills(mine, c.closingDay, c.dueDay).map((b) => [b.closeMonth, b.total]));
+    for (const k of [-2, -1, 0, 1, 2]) {
+      const closeMonth = shift(cur, k);
+      const dueMonth = c.dueDay <= c.closingDay ? shift(closeMonth, 1) : closeMonth;
+      const dueDate = clamp(dueMonth, c.dueDay);
+      if (dueDate < from || dueDate > to) continue;
+      // Fatura vencida há mais de 1 dia some da lista (o app não sabe se foi paga por fora).
+      if (diffDays(today, dueDate) < -1) continue;
+      const key = `fatura:${c.id}:${closeMonth}`;
+      out.push({ key, kind: "fatura", title: `Fatura ${c.name}`, amount: Math.round((household.get(closeMonth) ?? 0) * 100) / 100, dueDate, who: c.owner, paid: paid.has(key), daysLeft: diffDays(today, dueDate), remindDays: c.remindDays, remindHours: c.remindHours });
     }
   }
   return out.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.title.localeCompare(b.title));
@@ -136,9 +144,44 @@ export async function sendReminders(today = todayISO(), hour = 8) {
   for (const [to, list] of groups) {
     const title = list.length === 1 ? `${list[0].title} ${when(list[0].daysLeft)}` : `${list.length} contas para pagar`;
     const body = list.length === 1
-      ? `${brl(list[0].amount)} · vencimento ${list[0].dueDate.split("-").reverse().join("/")}. Toque para marcar como pago.`
-      : list.map((d) => `${d.title}: ${brl(d.amount)}, ${when(d.daysLeft)}`).join("\n");
+      ? `${list[0].kind === "fixo" ? `${brl(list[0].amount)} · ` : ""}vencimento ${list[0].dueDate.split("-").reverse().join("/")}. Toque para marcar como pago.`
+      : list.map((d) => `${d.title}${d.kind === "fixo" ? `: ${brl(d.amount)},` : ""} ${when(d.daysLeft)}`).join("\n");
     results.push({ to: to || "todos", ...(await sendTo(to || null, { title, body, url: "/vencimentos" })) });
   }
   return { items: items.length, results };
+}
+
+/**
+ * Aviso de "virada" do cartão: no dia seguinte ao fechamento (compras até o dia do fechamento entram
+ * na fatura dele; a partir do dia seguinte, na próxima). Vai às 8h, uma vez, para quem tem a opção ligada.
+ */
+export async function cardTurnovers(today = todayISO()) {
+  const yesterday = shiftDays(today, -1);
+  const [cards, all] = await Promise.all([listCards(), listExpenses()]);
+  const names = new Set(cards.map((c) => c.name));
+  const cardExp = all.filter((e) => isCard(e.method));
+  const out: { card: string; owner: string; total: number; dueDate: string | null }[] = [];
+  for (const c of cards) {
+    if (!c.notifyTurn) continue;
+    const closeDate = clamp(yesterday.slice(0, 7), c.closingDay);
+    if (closeDate !== yesterday) continue;
+    const mine = cardExp.filter((e) => (e.card && names.has(e.card) ? e.card === c.name : cards.length === 1));
+    const bill = groupBills(mine, c.closingDay, c.dueDay).find((b) => b.closeDate === yesterday);
+    const dueMonth = c.dueDay <= c.closingDay ? shift(yesterday.slice(0, 7), 1) : yesterday.slice(0, 7);
+    out.push({ card: c.name, owner: c.owner, total: Math.round((bill?.total ?? 0) * 100) / 100, dueDate: bill?.dueDate ?? clamp(dueMonth, c.dueDay) });
+  }
+  return out;
+}
+
+export async function sendCardTurnovers(today = todayISO()) {
+  const list = await cardTurnovers(today);
+  if (!list.length) return { cards: 0 };
+  const settings = await getReminderSettings();
+  const results = [];
+  for (const t of list) {
+    const due = t.dueDate ? ` e vence em ${t.dueDate.split("-").reverse().slice(0, 2).join("/")}` : "";
+    const body = `A fatura fechou${due}. Compras de hoje já vão para a próxima fatura.`;
+    results.push(await sendTo(settings.to === "dono" && t.owner ? t.owner : null, { title: `Hoje o ${t.card} virou`, body, url: "/fatura" }));
+  }
+  return { cards: list.length, results };
 }
