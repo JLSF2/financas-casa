@@ -5,6 +5,8 @@ import { fail } from "@/lib/http";
 import { splitInstallments } from "@/lib/installments";
 import { limitAlerts, listLimits } from "@/lib/limits";
 import { upcomingFixed } from "@/lib/fixed";
+import { findAnomalies } from "@/lib/anomalies";
+import { todayISO } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
@@ -17,14 +19,16 @@ export async function GET(req: NextRequest) {
     }
     const m = req.nextUrl.searchParams.get("month");
     const month = isMonth(m) ? m : currentMonth();
-    const [expenses, budget, limits] = await Promise.all([
-      listExpenses(month),
+    const [all, budget, limits] = await Promise.all([
+      listExpenses(),
       getBudget(month),
       listLimits().catch(() => ({})),
     ]);
+    const expenses = all.filter((e) => e.date.startsWith(month));
+    const anomalies = findAnomalies(all, month, todayISO());
     const origins = new Set(expenses.map((e) => e.origin).filter(Boolean) as string[]);
     const upcoming = await upcomingFixed(month, origins).catch(() => []);
-    return NextResponse.json({ month, budget, expenses, limits, upcoming });
+    return NextResponse.json({ month, budget, expenses, limits, upcoming, anomalies });
   } catch (e) {
     return fail(e);
   }

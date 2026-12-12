@@ -12,6 +12,7 @@ type Expense = {
   amount: number; paidBy: string; method: string; receipt?: string; card?: string;
 };
 
+type Anomaly = { category: string; spent: number; avg: number; pct: number; months: number };
 type Upcoming = {
   id: string; description: string; category: string; amount: number; date: string;
   paidBy: string; method: string; card: string; overdue: boolean;
@@ -19,7 +20,7 @@ type Upcoming = {
 
 export default function Dashboard() {
   const [month, setMonth] = useState(() => todayLocal().slice(0, 7));
-  const [data, setData] = useState<{ budget: number; expenses: Expense[]; limits?: Record<string, number>; upcoming?: Upcoming[] } | null>(null);
+  const [data, setData] = useState<{ budget: number; expenses: Expense[]; limits?: Record<string, number>; upcoming?: Upcoming[]; anomalies?: Anomaly[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [peopleList, setPeopleList] = useState<string[]>([]);
   const [summary, setSummary] = useState<{ week: number; prevWeek: number; topCategory: { name: string; value: number } | null } | null>(null);
@@ -100,6 +101,8 @@ export default function Dashboard() {
         .map(([c, lim]) => ({ c, lim, spent: byCat.get(c) ?? 0 }))
         .filter((a) => a.spent / a.lim >= 0.8)
         .sort((a, b) => b.spent / b.lim - a.spent / a.lim),
+      // Fora do padrão: no máximo 3, sem repetir categoria que já está no alerta de limite.
+      anomalies: (data.anomalies ?? []).filter((a) => !Object.entries(data.limits ?? {}).some(([c, lim]) => c === a.category && (byCat.get(c) ?? 0) / lim >= 0.8)).slice(0, 3),
       cats: [...byCat].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value),
       people: [...byPerson].map(([name, v]) => ({ name, ...v })),
       daily,
@@ -146,9 +149,9 @@ export default function Dashboard() {
             )}
           </section>
 
-          {stats.alerts.length > 0 && (
+          {(stats.alerts.length > 0 || stats.anomalies.length > 0) && (
             <section className="card alerts" role="status">
-              <h2>Atenção aos limites</h2>
+              <h2>{stats.anomalies.length === 0 ? "Atenção aos limites" : stats.alerts.length === 0 ? "Fora do padrão" : "Atenção"}</h2>
               <ul>
                 {stats.alerts.map((a) => {
                   const over = a.spent > a.lim;
@@ -160,6 +163,13 @@ export default function Dashboard() {
                     </li>
                   );
                 })}
+                {stats.anomalies.map((a) => (
+                  <li key={`anom-${a.category}`}>
+                    <span className="st warning" aria-hidden>↑</span>{" "}
+                    <strong>{a.category}</strong>: {Math.round(a.pct * 100)}% acima da média{" "}
+                    <span className="muted small">({brl(a.spent)} vs {brl(a.avg)} {a.months === 1 ? "no mês passado" : `por mês nos últimos ${a.months} meses`})</span>
+                  </li>
+                ))}
               </ul>
             </section>
           )}

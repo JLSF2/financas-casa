@@ -6,6 +6,7 @@ import { listExpenses } from "./data";
 import { daysInMonth, nowStamp, todayISO } from "./dates";
 import { isFinished, listFixed } from "./fixed";
 import { sendTo } from "./push";
+import { findAnomalies } from "./anomalies";
 import { DEFAULT_HOURS, defaultDays, formatHours, hoursOn, parseHours, type ReminderHours } from "../components/reminderRules";
 import { appendValues, getValues, sheetIdByTitle, batchUpdate } from "./sheets";
 import { ensureSheet, getConfig, q, setConfig } from "./store";
@@ -184,4 +185,22 @@ export async function sendCardTurnovers(today = todayISO()) {
     results.push(await sendTo(settings.to === "dono" && t.owner ? t.owner : null, { title: `Hoje o ${t.card} virou`, body, url: "/fatura" }));
   }
   return { cards: list.length, results };
+}
+
+/** Avisa no celular quando uma categoria passa do padrão: uma vez por categoria por mês, às 8h. */
+export async function sendAnomalyAlerts(today = todayISO()) {
+  const month = today.slice(0, 7);
+  const list = findAnomalies(await listExpenses(), month, today);
+  if (!list.length) return { sent: 0 };
+  const cfg = await getConfig();
+  const [m, done = ""] = String(cfg["anomalias_avisadas"] ?? "").split(":");
+  const already = new Set(m === month ? done.split("|").filter(Boolean) : []);
+  const fresh = list.filter((a) => !already.has(a.category));
+  if (!fresh.length) return { sent: 0 };
+  for (const a of fresh) already.add(a.category);
+  await setConfig("anomalias_avisadas", `${month}:${[...already].join("|")}`, "Categorias já avisadas como fora do padrão neste mês");
+  const line = (a: (typeof fresh)[number]) =>
+    `${a.category} está ${Math.round(a.pct * 100)}% acima da média (${brl(a.spent)} vs ${brl(a.avg)} ${a.months === 1 ? "no mês passado" : `por mês nos últimos ${a.months} meses`}).`;
+  const title = fresh.length === 1 ? `Gasto fora do padrão: ${fresh[0].category}` : `${fresh.length} categorias fora do padrão`;
+  return { categories: fresh.map((a) => a.category), ...(await sendTo(null, { title, body: fresh.map(line).join("\n"), url: "/" })) };
 }
