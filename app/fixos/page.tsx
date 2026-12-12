@@ -7,12 +7,12 @@ import { brl } from "@/components/format";
 type Fixed = {
   row: number; id: string; description: string; category: string; amount: number;
   day: number; paidBy: string; method: string; active: boolean; lastMonth: string; card: string;
-  months: number; launched: number;
+  months: number; launched: number; dueDay: number;
 };
 const finished = (x: Fixed) => x.months > 0 && x.launched >= x.months;
 type Config = { categories: string[]; people: string[]; methods: string[] };
 const METHODS = ["Pix", "Cartão", "Dinheiro", "Mensalidade"];
-const empty = { description: "", category: "", cents: 0, day: "5", paidBy: "", method: "Pix", active: true, card: "", limited: false, months: "12" };
+const empty = { description: "", category: "", cents: 0, day: "5", paidBy: "", method: "Pix", active: true, card: "", limited: false, months: "12", remind: false, dueDay: "" };
 
 export default function Fixos() {
   const [list, setList] = useState<Fixed[] | null>(null);
@@ -43,7 +43,8 @@ export default function Fixos() {
     } else {
       setF({ description: x.description, category: x.category, cents: toCents(x.amount), day: String(x.day),
         paidBy: x.paidBy, method: x.method, active: x.active, card: x.card,
-        limited: x.months > 0, months: String(x.months || 12) });
+        limited: x.months > 0, months: String(x.months || 12),
+        remind: x.dueDay > 0, dueDay: x.dueDay ? String(x.dueDay) : "" });
       setEditing(x.row);
     }
   }
@@ -54,12 +55,14 @@ export default function Fixos() {
     const day = Number(f.day);
     if (!(day >= 1 && day <= 31)) return setMsg("O dia do mês precisa ser entre 1 e 31.");
     const months = f.limited ? Number(f.months) : 0;
+    const dueDay = f.remind ? Number(f.dueDay || f.day) : 0;
+    if (f.remind && !(dueDay >= 1 && dueDay <= 31)) return setMsg("O dia do vencimento precisa ser entre 1 e 31.");
     if (f.limited && !(months >= 1 && months <= 600)) return setMsg("Informe por quantos meses (de 1 a 600).");
     setBusy(true);
     const r = await fetch("/api/fixed", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...f, months, day: Number(f.day), card: f.method === "Cartão" ? f.card : "", amount: f.cents / 100, row: editing === "new" ? undefined : editing }),
+      body: JSON.stringify({ ...f, months, dueDay, day: Number(f.day), card: f.method === "Cartão" ? f.card : "", amount: f.cents / 100, row: editing === "new" ? undefined : editing }),
     });
     const j = await r.json();
     setBusy(false);
@@ -157,6 +160,21 @@ export default function Fixos() {
               return x && x.launched > 0 ? <p className="muted small">Já foi lançado {x.launched} {x.launched === 1 ? "vez" : "vezes"}.</p> : null;
             })()}
           </fieldset>
+          <fieldset>
+            <legend>Vencimento</legend>
+            <label className="check">
+              <input type="checkbox" checked={f.remind}
+                onChange={(e) => setF({ ...f, remind: e.target.checked, dueDay: f.dueDay || f.day })} />
+              Lembrar de pagar (notificação no celular)
+            </label>
+            {f.remind && (
+              <label className="months-field">
+                Dia do vencimento
+                <input type="number" inputMode="numeric" min={1} max={31} value={f.dueDay} required aria-label="Dia do vencimento"
+                  onChange={(e) => setF({ ...f, dueDay: e.target.value.replace(/\D/g, "").slice(0, 2) })} />
+              </label>
+            )}
+          </fieldset>
           <label className="check">
             <input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />
             Ativo (lançar todo mês)
@@ -180,7 +198,7 @@ export default function Fixos() {
                   <button className="list-link plain" onClick={() => open(x)}>
                     <div className="list-main">
                       <div>{x.description}{finished(x) ? <span className="muted small"> (encerrado)</span> : !x.active && <span className="muted small"> (pausado)</span>}</div>
-                      <div className="muted small">Todo dia {x.day} · {x.category} · {x.method}{x.card && ` (${x.card})`}{x.paidBy && ` · ${x.paidBy}`}</div>
+                      <div className="muted small">Todo dia {x.day}{x.dueDay > 0 && ` · vence dia ${x.dueDay}`} · {x.category} · {x.method}{x.card && ` (${x.card})`}{x.paidBy && ` · ${x.paidBy}`}</div>
                       <div className="muted small">{x.months > 0 ? `${Math.min(x.launched, x.months)} de ${x.months} ${x.months === 1 ? "mês" : "meses"} lançados` : "Sem prazo"}</div>
                     </div>
                     <div className="num">{brl(x.amount)}</div>

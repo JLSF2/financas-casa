@@ -47,7 +47,7 @@ export default function Notificacoes() {
       });
       if (!r.ok) throw new Error((await r.json()).error);
       setState("on");
-      setMsg("Pronto! O resumo chega toda segunda-feira às 8h.");
+      setMsg("Pronto! Os lembretes chegam às 8h e o resumo toda segunda-feira.");
     } catch (e) {
       setMsg(`Não foi possível ativar: ${(e as Error).message}`);
     } finally {
@@ -80,10 +80,11 @@ export default function Notificacoes() {
   return (
     <>
       <BackLink href="/mais" label="Mais" />
-      <header className="page-head"><h1>Resumo semanal</h1></header>
+      <header className="page-head"><h1>Notificações</h1></header>
       <section className="card form">
         <p style={{ margin: 0 }}>
-          Toda segunda-feira às 8h chega no celular quanto vocês gastaram nos últimos 7 dias e quanto ainda dá para gastar por dia no mês.
+          Às 8h chegam no celular os lembretes de contas e faturas a vencer (veja em Vencimentos). Toda segunda-feira chega também
+          o resumo da semana: quanto vocês gastaram nos últimos 7 dias e quanto ainda dá para gastar por dia.
         </p>
         {state === "loading" && <p className="muted">Verificando...</p>}
         {state === "install" && (

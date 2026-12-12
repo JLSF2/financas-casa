@@ -56,8 +56,15 @@ export async function removeSub(endpoint: string) {
 }
 
 export async function sendToAll(payload: { title: string; body: string; url?: string }) {
+  return sendTo(null, payload);
+}
+
+/** Envia para os celulares de uma pessoa (ou de todos, se `who` for null ou ela não tiver celular cadastrado). */
+export async function sendTo(who: string | null, payload: { title: string; body: string; url?: string }) {
   await configure();
-  const subs = await listSubs();
+  const all = await listSubs();
+  const mine = who ? all.filter((s) => s.who.toLowerCase() === who.toLowerCase()) : [];
+  const subs = mine.length ? mine : all;
   const dead: number[] = [];
   let sent = 0;
   await Promise.all(subs.map(async (s) => {

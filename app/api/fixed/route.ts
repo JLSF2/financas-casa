@@ -33,6 +33,7 @@ export async function POST(req: NextRequest) {
       method: String(b.method ?? "").slice(0, 40),
       active: b.active !== false,
       card: String(b.card ?? "").slice(0, 60),
+      dueDay: Number.isInteger(Number(b.dueDay)) && Number(b.dueDay) >= 1 && Number(b.dueDay) <= 31 ? Number(b.dueDay) : 0,
       months: Number.isInteger(Number(b.months)) && Number(b.months) > 0 ? Math.min(Number(b.months), 600) : 0,
     });
     // Se o dia do gasto já chegou neste mês, lança agora (sem esperar o cron das 8h).

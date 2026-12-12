@@ -7,7 +7,8 @@ const ITEMS = [
   { href: "/categorias", icon: "▤", title: "Categorias", sub: "Criar, renomear ou remover categorias de gastos" },
   { href: "/fixos", icon: "↻", title: "Gastos fixos", sub: "Aluguel, internet, assinaturas lançados todo mês" },
   { href: "/fatura", icon: "▭", title: "Fatura do cartão", sub: "Gastos no cartão agrupados pela fatura" },
-  { href: "/notificacoes", icon: "✉", title: "Resumo semanal", sub: "Notificação no celular toda segunda-feira" },
+  { href: "/vencimentos", icon: "⏰", title: "Vencimentos", sub: "Contas e faturas a pagar, lembretes e marcar como pago" },
+  { href: "/notificacoes", icon: "✉", title: "Notificações", sub: "Ativar no celular: lembretes e resumo semanal" },
 ];
 
 export default function Mais() {
