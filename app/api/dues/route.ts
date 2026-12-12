@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getReminderSettings, listDues, markPaid, setReminderSettings } from "@/lib/reminders";
 import { fail } from "@/lib/http";
+import { parseHours } from "@/components/reminderRules";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,10 @@ export async function POST(req: NextRequest) {
     if (b.action === "settings") {
       const n = Math.round(Number(b.daysBefore));
       if (!(n >= 0 && n <= 15)) return fail("Escolha de 0 a 15 dias", 400);
-      await setReminderSettings({ daysBefore: n, to: b.to === "dono" ? "dono" : "todos" });
+      const list = (v: unknown) => (Array.isArray(v) ? v.join(",") : "");
+      const hours = parseHours(`${list(b.hours?.base)}|${list(b.hours?.dueExtra)}`);
+      if (!hours.base.length) return fail("Escolha pelo menos um horário", 400);
+      await setReminderSettings({ daysBefore: n, to: b.to === "dono" ? "dono" : "todos", hours });
       return NextResponse.json({ ok: true });
     }
     const key = String(b.key ?? "");

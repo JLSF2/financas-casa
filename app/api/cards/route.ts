@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { listCards, removeCard, saveCard } from "@/lib/cards";
 import { fail } from "@/lib/http";
-import { parseDays } from "@/components/reminderRules";
+import { parseDays, parseHours } from "@/components/reminderRules";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +23,7 @@ export async function POST(req: NextRequest) {
       closingDay: Number(b.closingDay),
       dueDay: Number(b.dueDay),
       remindDays: Array.isArray(b.remindDays) ? parseDays(b.remindDays.join(",")) : [],
+      remindHours: hoursFromBody(b.remindHours),
     });
     return NextResponse.json({ ok: true, cards: await listCards() });
   } catch (e) {
@@ -40,4 +41,10 @@ export async function DELETE(req: NextRequest) {
   } catch (e) {
     return fail(e, 400);
   }
+}
+
+function hoursFromBody(h: unknown) {
+  const o = (h ?? {}) as { base?: unknown; dueExtra?: unknown };
+  const list = (v: unknown) => (Array.isArray(v) ? v.join(",") : "");
+  return parseHours(`${list(o.base)}|${list(o.dueExtra)}`);
 }

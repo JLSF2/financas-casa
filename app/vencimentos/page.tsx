@@ -3,9 +3,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import BackLink from "@/components/BackLink";
 import { brl, dateBR } from "@/components/format";
+import { HoursPicker } from "@/components/ReminderDays";
+import type { ReminderHours } from "@/components/reminderRules";
 
 type Due = { key: string; kind: "fixo" | "fatura"; title: string; amount: number; dueDate: string; who: string; paid: boolean; daysLeft: number };
-type Settings = { daysBefore: number; to: "dono" | "todos" };
+type Settings = { daysBefore: number; to: "dono" | "todos"; hours: ReminderHours };
 
 function when(d: number) {
   if (d === 0) return "vence hoje";
@@ -102,8 +104,9 @@ export default function Vencimentos() {
         <section className="card form">
           <h2>Lembretes</h2>
           <p className="muted small" style={{ margin: 0 }}>
-            Um aviso por dia, às 8h, até a conta ser marcada como paga. Abaixo fica o padrão: alguns dias antes, no dia e no dia seguinte.
-            Para escolher outros dias numa conta, edite o gasto fixo ou o cartão.
+            Os avisos param quando a conta é marcada como paga. Abaixo fica o padrão: alguns dias antes, no dia e no dia seguinte,
+            nos horários escolhidos. Para outra regra numa conta, edite o gasto fixo ou o cartão. Os horários são aproximados:
+            o aviso pode chegar até 1 hora depois (limite do plano grátis da Vercel).
             Os celulares precisam estar com as <Link href="/notificacoes">notificações ativadas</Link>.
           </p>
           <fieldset>
@@ -114,6 +117,11 @@ export default function Vencimentos() {
                   onClick={() => saveSettings({ ...settings, daysBefore: n })}>{n} {n === 1 ? "dia" : "dias"}</button>
               ))}
             </div>
+          </fieldset>
+          <fieldset>
+            <legend>Padrão: horários</legend>
+            <HoursPicker hours={settings.hours} label="Horários (em cada dia de aviso)"
+              onChange={(h) => (h.base.length ? saveSettings({ ...settings, hours: h }) : setMsg("Deixe pelo menos um horário marcado."))} />
           </fieldset>
           <fieldset>
             <legend>Quem recebe</legend>

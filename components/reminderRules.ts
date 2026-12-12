@@ -36,3 +36,40 @@ export function describeDays(days: number[]) {
   if (days.includes(-1)) parts.push("no dia seguinte");
   return parts.join(", ").replace(/, ([^,]*)$/, " e $1");
 }
+
+// ---------- Horários ----------
+// O plano grátis (Hobby) da Vercel só permite crons que rodam 1 vez por dia, mas aceita até 100 deles.
+// Por isso há um cron diário para cada horário abaixo (vercel.json), e cada um pode atrasar até ~59 min.
+// Se mudar esta lista, gere o vercel.json de novo (scripts/gen-crons.mjs).
+export const REMINDER_HOURS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];
+
+/** base = horários em todos os dias escolhidos; dueExtra = horários a mais só no dia do vencimento. */
+export type ReminderHours = { base: number[]; dueExtra: number[] };
+export const DEFAULT_HOURS: ReminderHours = { base: [8], dueExtra: [] };
+
+const hourList = (s: string) => [...new Set(s.split(/[,;\s]+/).filter(Boolean).map(Number).filter((h) => REMINDER_HOURS.includes(h)))].sort((a, b) => a - b);
+
+/** "8,19|12" -> { base: [8, 19], dueExtra: [12] }. Vazio -> base vazia (usa o padrão). */
+export function parseHours(s: unknown): ReminderHours {
+  const [a = "", b = ""] = String(s ?? "").split("|");
+  return { base: hourList(a), dueExtra: hourList(b) };
+}
+
+export function formatHours(h: ReminderHours) {
+  if (!h.base.length && !h.dueExtra.length) return "";
+  const base = [...new Set(h.base)].sort((a, b) => a - b).join(",");
+  const extra = [...new Set(h.dueExtra.filter((x) => !h.base.includes(x)))].sort((a, b) => a - b).join(",");
+  return extra ? `${base}|${extra}` : base;
+}
+
+/** Horários de um dia: base (ou o padrão) + extras no dia do vencimento. */
+export function hoursOn(h: ReminderHours, fallback: ReminderHours, daysLeft: number) {
+  const use = h.base.length ? h : fallback;
+  return [...new Set([...use.base, ...(daysLeft === 0 ? use.dueExtra : [])])];
+}
+
+export function describeHours(h: ReminderHours) {
+  const f = (l: number[]) => l.map((x) => `${x}h`).join(", ").replace(/, ([^,]*)$/, " e $1");
+  if (!h.base.length) return "";
+  return `às ${f(h.base)}${h.dueExtra.length ? ` (+ ${f(h.dueExtra)} no dia)` : ""}`;
+}

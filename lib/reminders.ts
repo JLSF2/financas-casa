@@ -6,7 +6,7 @@ import { listExpenses } from "./data";
 import { daysInMonth, nowStamp, todayISO } from "./dates";
 import { isFinished, listFixed } from "./fixed";
 import { sendTo } from "./push";
-import { defaultDays } from "../components/reminderRules";
+import { DEFAULT_HOURS, defaultDays, formatHours, hoursOn, parseHours, type ReminderHours } from "../components/reminderRules";
 import { appendValues, getValues, sheetIdByTitle, batchUpdate } from "./sheets";
 import { ensureSheet, getConfig, q, setConfig } from "./store";
 
@@ -24,9 +24,10 @@ export type Due = {
   daysLeft: number;
   /** dias escolhidos para esta conta; vazio = padrão */
   remindDays: number[];
+  remindHours: ReminderHours;
 };
 
-export type ReminderSettings = { daysBefore: number; to: "dono" | "todos" };
+export type ReminderSettings = { daysBefore: number; to: "dono" | "todos"; hours: ReminderHours };
 
 const isCard = (m: string) => /^(cart[aã]o|cr[eé]dito)$/i.test(m.trim());
 const clamp = (month: string, day: number) => `${month}-${String(Math.min(day, daysInMonth(month))).padStart(2, "0")}`;
@@ -39,12 +40,18 @@ function shift(month: string, k: number) {
 export async function getReminderSettings(): Promise<ReminderSettings> {
   const c = await getConfig();
   const n = Number(c["lembrete_dias_antes"]);
-  return { daysBefore: Number.isInteger(n) && n >= 0 && n <= 15 ? n : 3, to: c["lembrete_para"] === "dono" ? "dono" : "todos" };
+  const hours = parseHours(c["lembrete_horarios"]);
+  return {
+    daysBefore: Number.isInteger(n) && n >= 0 && n <= 15 ? n : 3,
+    to: c["lembrete_para"] === "dono" ? "dono" : "todos",
+    hours: hours.base.length ? hours : DEFAULT_HOURS,
+  };
 }
 
 export async function setReminderSettings(s: ReminderSettings) {
   await setConfig("lembrete_dias_antes", String(s.daysBefore), "Quantos dias antes do vencimento avisar");
   await setConfig("lembrete_para", s.to, "dono = só quem paga / dono do cartão; todos = os dois");
+  await setConfig("lembrete_horarios", formatHours(s.hours.base.length ? s.hours : DEFAULT_HOURS), "Horários padrão dos lembretes (ex.: 8,19|12 = 8h e 19h; +12h no dia do vencimento)");
 }
 
 async function paidKeys(): Promise<Map<string, number>> {
@@ -71,7 +78,7 @@ export async function listDues(today = todayISO(), back = 10, ahead = 35): Promi
       const dueDate = clamp(month, f.dueDay);
       if (dueDate < from || dueDate > to) continue;
       const key = `fixo:${f.id}:${month}`;
-      out.push({ key, kind: "fixo", title: f.description, amount: f.amount, dueDate, who: f.paidBy, paid: paid.has(key), daysLeft: diffDays(today, dueDate), remindDays: f.remindDays });
+      out.push({ key, kind: "fixo", title: f.description, amount: f.amount, dueDate, who: f.paidBy, paid: paid.has(key), daysLeft: diffDays(today, dueDate), remindDays: f.remindDays, remindHours: f.remindHours });
     }
   }
   const cardExp = all.filter((e) => isCard(e.method));
@@ -81,7 +88,7 @@ export async function listDues(today = todayISO(), back = 10, ahead = 35): Promi
     for (const b of groupBills(mine, c.closingDay, c.dueDay)) {
       if (!b.dueDate || b.dueDate < from || b.dueDate > to || b.total <= 0) continue;
       const key = `fatura:${c.id}:${b.closeMonth}`;
-      out.push({ key, kind: "fatura", title: `Fatura ${c.name}`, amount: Math.round(b.total * 100) / 100, dueDate: b.dueDate, who: c.owner, paid: paid.has(key), daysLeft: diffDays(today, b.dueDate), remindDays: c.remindDays });
+      out.push({ key, kind: "fatura", title: `Fatura ${c.name}`, amount: Math.round(b.total * 100) / 100, dueDate: b.dueDate, who: c.owner, paid: paid.has(key), daysLeft: diffDays(today, b.dueDate), remindDays: c.remindDays, remindHours: c.remindHours });
     }
   }
   return out.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.title.localeCompare(b.title));
@@ -107,15 +114,17 @@ export async function markPaid(key: string, paid: boolean, info: { title: string
 const brl = (n: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(n);
 const when = (d: number) => (d === 0 ? "vence hoje" : d === 1 ? "vence amanhã" : d > 1 ? `vence em ${d} dias` : `venceu há ${-d} ${d === -1 ? "dia" : "dias"}`);
 
-/** Quais vencimentos avisar hoje: nos dias escolhidos para a conta (ou no padrão), se não foi pago. */
-export function dueToday(dues: Due[], daysBefore: number) {
-  const fallback = defaultDays(daysBefore);
-  return dues.filter((d) => !d.paid && (d.remindDays.length ? d.remindDays : fallback).includes(d.daysLeft));
+/** Quais vencimentos avisar agora: nos dias e horários escolhidos para a conta (ou no padrão), se não foi pago. */
+export function dueNow(dues: Due[], s: Pick<ReminderSettings, "daysBefore" | "hours">, hour: number) {
+  const fallback = defaultDays(s.daysBefore);
+  return dues.filter((d) => !d.paid
+    && (d.remindDays.length ? d.remindDays : fallback).includes(d.daysLeft)
+    && hoursOn(d.remindHours, s.hours, d.daysLeft).includes(hour));
 }
 
-export async function sendReminders(today = todayISO()) {
+export async function sendReminders(today = todayISO(), hour = 8) {
   const settings = await getReminderSettings();
-  const items = dueToday(await listDues(today), settings.daysBefore);
+  const items = dueNow(await listDues(today), settings, hour);
   if (!items.length) return { items: 0 };
   // Agrupa por destinatário: uma notificação por pessoa, com tudo que vence.
   const groups = new Map<string, Due[]>();

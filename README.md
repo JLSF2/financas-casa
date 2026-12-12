@@ -39,7 +39,7 @@ O app cria sozinho as abas que precisar na planilha: `Limites`, `Fixos`, `Cartõ
 Na Vercel, abra o projeto > **Storage** > **Create** > **Blob**, escolha acesso **Private** e conecte ao projeto. Isso cria a variável `BLOB_READ_WRITE_TOKEN` sozinha. Faça um redeploy.
 
 ### 4. Gastos fixos e resumo semanal (cron)
-O `vercel.json` agenda uma tarefa diária às 8h (Brasília). Recomendado: crie a variável `CRON_SECRET` na Vercel com um texto aleatório longo; a Vercel usa ela para chamar a tarefa e ninguém mais consegue.
+O `vercel.json` agenda a tarefa uma vez por dia em cada horário de lembrete, das 7h às 22h (Brasília): são 16 crons diários, dentro do limite do plano grátis da Vercel (só crons diários, até 100 por projeto, com até 59 min de atraso). Os fixos entram a partir das 8h. Para mudar os horários, edite `REMINDER_HOURS` em `components/reminderRules.ts` e rode `node scripts/gen-crons.mjs`. Recomendado: crie a variável `CRON_SECRET` na Vercel com um texto aleatório longo; a Vercel usa ela para chamar a tarefa e ninguém mais consegue.
 As chaves das notificações são geradas pelo app e guardadas na aba `Config` (ou defina `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`).
 
 ### 5. iPhone

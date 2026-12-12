@@ -5,11 +5,11 @@ import BackLink from "@/components/BackLink";
 import { brl, dateBR, monthLabel, todayLocal } from "@/components/format";
 import { groupBills, type Bill, type CardExpense } from "@/components/bills";
 import ReminderDays from "@/components/ReminderDays";
-import { describeDays } from "@/components/reminderRules";
+import { describeDays, describeHours, type ReminderHours } from "@/components/reminderRules";
 
-type Card = { row: number; id: string; name: string; owner: string; closingDay: number; dueDay: number; remindDays: number[] };
-type Form = { row?: number; name: string; owner: string; closingDay: string; dueDay: string; remindDays: number[] };
-const emptyForm: Form = { name: "", owner: "", closingDay: "", dueDay: "", remindDays: [] };
+type Card = { row: number; id: string; name: string; owner: string; closingDay: number; dueDay: number; remindDays: number[]; remindHours: ReminderHours };
+type Form = { row?: number; name: string; owner: string; closingDay: string; dueDay: string; remindDays: number[]; remindHours: ReminderHours };
+const emptyForm: Form = { name: "", owner: "", closingDay: "", dueDay: "", remindDays: [], remindHours: { base: [], dueExtra: [] } };
 
 function billsFor(card: Card, expenses: CardExpense[]) {
   const bills = groupBills(expenses, card.closingDay, card.dueDay);
@@ -99,7 +99,7 @@ export default function Fatura() {
       <header className="page-head">
         <h1>{form ? (form.row ? "Editar cartão" : "Novo cartão") : card ? card.name : "Fatura do cartão"}</h1>
         {card && !form && (
-          <button className="chip" onClick={() => setForm({ row: card.row, name: card.name, owner: card.owner, closingDay: String(card.closingDay), dueDay: String(card.dueDay), remindDays: card.remindDays ?? [] })}>
+          <button className="chip" onClick={() => setForm({ row: card.row, name: card.name, owner: card.owner, closingDay: String(card.closingDay), dueDay: String(card.dueDay), remindDays: card.remindDays ?? [], remindHours: card.remindHours ?? { base: [], dueExtra: [] } })}>
             Editar cartão
           </button>
         )}
@@ -137,7 +137,7 @@ export default function Fatura() {
           <p className="muted small" style={{ margin: 0 }}>Compras até o dia do fechamento entram na fatura daquele mês; depois disso, na próxima.</p>
           <fieldset>
             <legend>Lembrete da fatura</legend>
-            <ReminderDays days={form.remindDays} onChange={(d) => setForm({ ...form, remindDays: d })} />
+            <ReminderDays days={form.remindDays} hours={form.remindHours} onChange={(d, h) => setForm({ ...form, remindDays: d, remindHours: h })} />
           </fieldset>
           <button className="primary" disabled={busy}>{busy ? "Salvando..." : "Salvar cartão"}</button>
           {form.row && <button type="button" className="danger" disabled={busy} onClick={() => remove(form)}>Remover cartão</button>}
@@ -157,7 +157,7 @@ export default function Fatura() {
                 <div className="tile-number">{brl(v.open?.total ?? 0)}</div>
                 <div className="muted small">
                   Fatura aberta · fecha dia {c.closingDay} · vence dia {c.dueDay}
-                  {c.remindDays?.length > 0 && ` · avisa ${describeDays(c.remindDays)}`}
+                  {c.remindDays?.length > 0 && ` · avisa ${describeDays(c.remindDays)} ${describeHours(c.remindHours)}`.trimEnd()}
                   {v.future.length > 0 && ` · próximas: ${brl(v.future.reduce((a, b) => a + b.total, 0))}`}
                 </div>
                 <span className="edit-hint" aria-hidden>›</span>

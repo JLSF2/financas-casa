@@ -244,3 +244,7 @@ button.danger { font: inherit; font-weight: 600; padding: 12px; border-radius: 1
 .months-field { margin-top: 10px; }
 .tag-planned { display: inline-block; font-size: 11px; line-height: 1; padding: 3px 6px; border-radius: 999px; border: 1px dashed var(--text-2); color: var(--text-2); vertical-align: middle; margin-left: 4px; }
 .reminders { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.hours { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.hour { font: inherit; font-size: 13px; padding: 7px 0; border-radius: 8px; border: 1px solid var(--grid); background: var(--surface); color: var(--text); cursor: pointer; }
+.hour.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.hour:disabled { opacity: .55; cursor: default; }
