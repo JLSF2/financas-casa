@@ -1,5 +1,6 @@
 "use client";
 import { Suspense, useEffect, useState } from "react";
+import BackLink from "@/components/BackLink";
 import { useSearchParams } from "next/navigation";
 import MonthPicker from "@/components/MonthPicker";
 import { brl, monthLabel, todayLocal } from "@/components/format";
@@ -59,11 +60,39 @@ function OrcamentoInner() {
     setLimitMsg(res.ok ? `Limite de ${category} salvo` : "Erro ao salvar limite");
   }
   const limitTotal = Object.values(limits).reduce((a, b) => a + b, 0);
+  const available = cats.filter((c) => !(c in limits));
+  const [newCat, setNewCat] = useState("");
+  const [newCents, setNewCents] = useState(0);
+  useEffect(() => {
+    if (!available.includes(newCat)) setNewCat(available[0] ?? "");
+  }, [available.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function addLimit(ev: React.FormEvent) {
+    ev.preventDefault();
+    if (!newCat || !newCents) return;
+    await saveLimit(newCat, newCents);
+    setNewCents(0);
+  }
+  async function removeLimit(category: string) {
+    if (!confirm(`Remover o limite de ${category}?`)) return;
+    setLimits((l) => {
+      const n = { ...l };
+      delete n[category];
+      return n;
+    });
+    const res = await fetch("/api/limits", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ category }),
+    });
+    setLimitMsg(res.ok ? `Limite de ${category} removido` : "Erro ao remover limite");
+  }
 
   const prev = budgets.filter((b) => b.month < month && b.amount > 0).at(-1);
 
   return (
     <>
+      <BackLink href="/mais" label="Mais" />
       <header className="page-head">
         <h1>Orçamento</h1>
         <MonthPicker month={month} onChange={setMonth} />
@@ -85,13 +114,22 @@ function OrcamentoInner() {
         <h2>Limite por categoria</h2>
         <p className="muted small">
           Vale para todos os meses. O Painel avisa quando uma categoria passa de 80% do limite.
-          Deixe em branco para não ter limite.
         </p>
-        {cats.map((c) => (
-          <LimitRow key={c} category={c} value={limits[c] ?? 0} onSave={saveLimit} />
+        {Object.keys(limits).length === 0 && <p className="muted">Nenhum limite ainda.</p>}
+        {Object.entries(limits).sort((x, y) => x[0].localeCompare(y[0], "pt-BR")).map(([c, v]) => (
+          <LimitRow key={c} category={c} value={v} onSave={saveLimit} onRemove={removeLimit} />
         ))}
-        {limitTotal > 0 && (
-          <p className="small muted">Soma dos limites: {brl(limitTotal)}</p>
+        {limitTotal > 0 && <p className="small muted">Soma dos limites: {brl(limitTotal)}</p>}
+
+        {available.length > 0 && (
+          <form className="add-limit" onSubmit={addLimit}>
+            <div className="add-limit-title">Adicionar limite</div>
+            <select value={newCat} onChange={(e) => setNewCat(e.target.value)} aria-label="Categoria">
+              {available.map((c) => <option key={c}>{c}</option>)}
+            </select>
+            <MoneyInput cents={newCents} onChange={setNewCents} aria-label="Valor do limite" />
+            <button className="primary" disabled={!newCents}>Adicionar</button>
+          </form>
         )}
         {limitMsg && <div className="ok small" role="status">{limitMsg}</div>}
       </section>
@@ -112,14 +150,18 @@ function OrcamentoInner() {
   );
 }
 
-function LimitRow({ category, value, onSave }: { category: string; value: number; onSave: (c: string, cents: number) => void }) {
+function LimitRow({ category, value, onSave, onRemove }: {
+  category: string; value: number;
+  onSave: (c: string, cents: number) => void; onRemove: (c: string) => void;
+}) {
   const [cents, setCents] = useState(toCents(value));
   useEffect(() => setCents(toCents(value)), [value]);
   return (
     <div className="limit-row">
       <span>{category}</span>
       <MoneyInput cents={cents} onChange={setCents} aria-label={`Limite de ${category}`}
-        onBlur={() => cents !== toCents(value) && onSave(category, cents)} />
+        onBlur={() => cents && cents !== toCents(value) && onSave(category, cents)} />
+      <button type="button" className="icon-btn" aria-label={`Remover limite de ${category}`} onClick={() => onRemove(category)}>×</button>
     </div>
   );
 }

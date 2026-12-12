@@ -1,4 +1,4 @@
-import { getValues, updateValues } from "./sheets";
+import { batchUpdate, getValues, sheetIdByTitle, updateValues } from "./sheets";
 import { ensureSheet, num, q } from "./store";
 
 export const SHEET_LIMITS = "Limites";
@@ -33,4 +33,16 @@ export function limitAlerts(byCategory: Record<string, number>, limits: Record<s
     if (spent / limit >= threshold) out.push({ category, spent, limit, pct: spent / limit });
   }
   return out.sort((a, b) => b.pct - a.pct);
+}
+
+export async function removeLimit(category: string) {
+  await ensureSheet(SHEET_LIMITS, HEAD);
+  const rows = await getValues(`${q(SHEET_LIMITS)}!A:A`);
+  const idx = rows
+    .map((r, i) => (String(r[0] ?? "").trim() === category && i > 0 ? i : -1))
+    .filter((i) => i >= 0)
+    .sort((a, b) => b - a);
+  if (!idx.length) return;
+  const sheetId = await sheetIdByTitle(SHEET_LIMITS);
+  await batchUpdate(idx.map((i) => ({ deleteDimension: { range: { sheetId, dimension: "ROWS", startIndex: i, endIndex: i + 1 } } })));
 }

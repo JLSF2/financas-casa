@@ -197,7 +197,7 @@ button.danger { font: inherit; font-weight: 600; padding: 12px; border-radius: 1
 .st.critical { background: var(--critical); color: #fff; }
 .alerts ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .warn { color: var(--text); background: color-mix(in srgb, var(--warning) 25%, transparent); padding: 10px; border-radius: 10px; }
-.limit-row { display: grid; grid-template-columns: 1fr 150px; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--grid); }
+.limit-row { display: grid; grid-template-columns: 1fr 140px 36px; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--grid); }
 .limit-row:first-of-type { border-top: 0; }
 .limit-row .money input { padding: 8px 8px 8px 38px; font-size: 16px; }
 .limit-row .money-prefix { left: 10px; font-size: .9rem; }
@@ -220,3 +220,10 @@ button.danger { font: inherit; font-weight: 600; padding: 12px; border-radius: 1
 .receipt img { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; border: 1px solid var(--grid); }
 .week { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .week-side { text-align: left; display: flex; flex-direction: column; gap: 4px; }
+.back { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 4px -4px; padding: 8px 8px 4px 4px; color: var(--accent); text-decoration: none; font: inherit; font-size: 1.02rem; background: none; border: 0; cursor: pointer; }
+.back span { font-size: 1.6rem; line-height: 1; margin-top: -3px; }
+.add-limit { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--grid); }
+.add-limit-title { grid-column: 1 / -1; font-weight: 600; color: var(--text-2); font-size: .9rem; }
+.add-limit .primary { grid-column: 1 / -1; padding: 12px; }
+.add-limit .money input { padding: 12px 8px 12px 40px; }
+.add-limit .money-prefix { left: 10px; }

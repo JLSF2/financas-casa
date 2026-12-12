@@ -1,7 +1,7 @@
 "use client";
 import { Suspense, useEffect, useRef, useState } from "react";
+import BackLink from "@/components/BackLink";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
 import { brl, todayLocal } from "@/components/format";
 import { enqueue } from "@/components/offline";
 import MoneyInput, { toCents } from "@/components/MoneyInput";
@@ -180,9 +180,9 @@ function ExpenseForm() {
 
   return (
     <>
+      {editing && <BackLink href={`/?month=${(original?.date ?? date).slice(0, 7)}`} label="Painel" />}
       <header className="page-head">
         <h1>{editing ? "Editar lançamento" : "Lançar gasto"}</h1>
-        {editing && <Link href="/" className="small">Cancelar</Link>}
       </header>
       {loadingEdit ? (
         <div className="card muted">Carregando...</div>

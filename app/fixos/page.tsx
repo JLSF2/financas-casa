@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import BackLink from "@/components/BackLink";
 import MoneyInput, { toCents } from "@/components/MoneyInput";
 import { brl } from "@/components/format";
 
@@ -73,8 +74,11 @@ export default function Fixos() {
 
   return (
     <>
+      {editing !== null
+        ? <BackLink href="/fixos" label="Gastos fixos" onClick={() => setEditing(null)} />
+        : <BackLink href="/mais" label="Mais" />}
       <header className="page-head">
-        <h1>Gastos fixos</h1>
+        <h1>{editing === "new" ? "Novo gasto fixo" : editing !== null ? "Editar gasto fixo" : "Gastos fixos"}</h1>
         {editing === null && <button className="chip on" onClick={() => open(null)}>+ Novo</button>}
       </header>
 

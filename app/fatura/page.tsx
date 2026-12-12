@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import BackLink from "@/components/BackLink";
 import Link from "next/link";
 import { brl, dateBR, monthLabel, todayLocal } from "@/components/format";
 import { groupBills, type Bill, type CardExpense } from "@/components/bills";
@@ -48,6 +49,9 @@ export default function Fatura() {
 
   return (
     <>
+      {editing && data?.closingDay
+        ? <BackLink href="/fatura" label="Fatura" onClick={() => setEditing(false)} />
+        : <BackLink href="/mais" label="Mais" />}
       <header className="page-head">
         <h1>Fatura do cartão</h1>
         {data?.closingDay && !editing && <button className="chip" onClick={() => setEditing(true)}>Ajustar datas</button>}

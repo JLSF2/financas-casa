@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import BackLink from "@/components/BackLink";
 
 function b64ToUint8(b64: string) {
   const pad = "=".repeat((4 - (b64.length % 4)) % 4);
@@ -78,6 +79,7 @@ export default function Notificacoes() {
 
   return (
     <>
+      <BackLink href="/mais" label="Mais" />
       <header className="page-head"><h1>Resumo semanal</h1></header>
       <section className="card form">
         <p style={{ margin: 0 }}>
