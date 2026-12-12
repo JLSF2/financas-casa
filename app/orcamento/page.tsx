@@ -40,7 +40,7 @@ function OrcamentoInner() {
       body: JSON.stringify({ month, amount }),
     });
     const json = await res.json();
-    setMsg(res.ok ? `Orçamento de ${monthLabel(month)}: ${brl(amount)}` : json.error);
+    setMsg(res.ok ? `Orçamento de ${monthLabel(month).toLowerCase()}: ${brl(amount)}` : json.error);
     load();
   }
 
@@ -100,12 +100,12 @@ function OrcamentoInner() {
       </header>
       <form className="card form" onSubmit={save}>
         <label>
-          Quanto a casa pode gastar em {monthLabel(month)}?
+          Quanto a casa pode gastar em {monthLabel(month).toLowerCase()}?
           <MoneyInput className="big" cents={cents} onChange={setCents} />
         </label>
         {prev && !cents && (
           <button type="button" className="link" onClick={() => setCents(toCents(prev.amount))}>
-            Usar o mesmo de {monthLabel(prev.month)} ({brl(prev.amount)})
+            Usar o mesmo de {monthLabel(prev.month).toLowerCase()} ({brl(prev.amount)})
           </button>
         )}
         <button className="primary">Salvar orçamento</button>

@@ -66,7 +66,8 @@ function auth(): JWT {
 }
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const { token } = await auth().getAccessToken();
+  // SHEETS_TEST_TOKEN só existe nos testes automatizados (planilha simulada).
+  const token = process.env.SHEETS_TEST_TOKEN ?? (await auth().getAccessToken()).token;
   const res = await fetch(`${API}/${env("SPREADSHEET_ID")}${path}`, {
     ...init,
     headers: {

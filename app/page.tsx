@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import MonthPicker from "@/components/MonthPicker";
 import { BudgetMeter, CategoryBars, DailyColumns } from "@/components/Charts";
@@ -34,14 +34,18 @@ export default function Dashboard() {
       .catch(() => {});
   }, []);
 
+  const reqId = useRef(0);
   const load = useCallback(async () => {
+    const id = ++reqId.current;
     setError(null);
     try {
       const res = await fetch(`/api/expenses?month=${month}`, { cache: "no-store" });
       const json = await res.json();
+      if (id !== reqId.current) return; // resposta antiga: outro mês já foi pedido
       if (!res.ok) throw new Error(json.error);
       setData(json);
     } catch (e) {
+      if (id !== reqId.current) return;
       setError(e instanceof Error ? e.message : "Erro ao carregar");
     }
   }, [month]);

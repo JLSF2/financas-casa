@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import MonthlyChart from "@/components/MonthlyChart";
 import Delta from "@/components/Delta";
 import { brl, brl0, monthLabel, monthShort, shiftMonth, todayLocal } from "@/components/format";
@@ -14,15 +14,19 @@ export default function Evolucao() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const reqId = useRef(0);
   const load = useCallback(async () => {
+    const id = ++reqId.current;
     setError(null);
     setRows(null);
     try {
       const res = await fetch(`/api/history?from=${from}&to=${to}`, { cache: "no-store" });
       const json = await res.json();
+      if (id !== reqId.current) return; // resposta antiga: outro mês já foi pedido
       if (!res.ok) throw new Error(json.error);
       setRows(json.months);
     } catch (e) {
+      if (id !== reqId.current) return;
       setError(e instanceof Error ? e.message : "Erro ao carregar");
     }
   }, [from, to]);

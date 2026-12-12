@@ -34,7 +34,10 @@ export async function POST(req: NextRequest) {
       active: b.active !== false,
       card: String(b.card ?? "").slice(0, 60),
     });
-    return NextResponse.json({ ok: true });
+    // Se o dia do gasto já chegou neste mês, lança agora (sem esperar o cron das 8h).
+    // runFixed não duplica: confere o "Último mês lançado" e a origem fixo:<id>:<mês>.
+    const added = await runFixed();
+    return NextResponse.json({ ok: true, added });
   } catch (e) {
     return fail(e);
   }

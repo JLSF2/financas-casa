@@ -10,7 +10,7 @@ type Fixed = {
 };
 type Config = { categories: string[]; people: string[]; methods: string[] };
 const METHODS = ["Pix", "Cartão", "Dinheiro", "Mensalidade"];
-const empty = { description: "", category: "", cents: 0, day: 5, paidBy: "", method: "Pix", active: true, card: "" };
+const empty = { description: "", category: "", cents: 0, day: "5", paidBy: "", method: "Pix", active: true, card: "" };
 
 export default function Fixos() {
   const [list, setList] = useState<Fixed[] | null>(null);
@@ -39,7 +39,7 @@ export default function Fixos() {
       setF({ ...empty, category: config?.categories[0] ?? "Outros", paidBy: config?.people[0] ?? "" });
       setEditing("new");
     } else {
-      setF({ description: x.description, category: x.category, cents: toCents(x.amount), day: x.day,
+      setF({ description: x.description, category: x.category, cents: toCents(x.amount), day: String(x.day),
         paidBy: x.paidBy, method: x.method, active: x.active, card: x.card });
       setEditing(x.row);
     }
@@ -48,17 +48,21 @@ export default function Fixos() {
   async function save(ev: React.FormEvent) {
     ev.preventDefault();
     if (f.cents <= 0) return setMsg("Informe o valor.");
+    const day = Number(f.day);
+    if (!(day >= 1 && day <= 31)) return setMsg("O dia do mês precisa ser entre 1 e 31.");
     setBusy(true);
     const r = await fetch("/api/fixed", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...f, card: f.method === "Cartão" ? f.card : "", amount: f.cents / 100, row: editing === "new" ? undefined : editing }),
+      body: JSON.stringify({ ...f, day: Number(f.day), card: f.method === "Cartão" ? f.card : "", amount: f.cents / 100, row: editing === "new" ? undefined : editing }),
     });
     const j = await r.json();
     setBusy(false);
     if (!r.ok) return setMsg(j.error);
     setEditing(null);
-    load();
+    await load();
+    const n = j.added?.length ?? 0;
+    setMsg(n ? `Salvo. Como o dia já chegou, ${n === 1 ? "o gasto foi lançado" : `${n} gastos foram lançados`} neste mês.` : "Salvo. Ele será lançado automaticamente quando o dia chegar.");
   }
 
   async function runNow() {
@@ -98,8 +102,8 @@ export default function Fixos() {
               </select>
             </label>
             <label>Dia do mês
-              <input type="number" inputMode="numeric" min={1} max={31} value={f.day}
-                onChange={(e) => setF({ ...f, day: Number(e.target.value) })} />
+              <input type="number" inputMode="numeric" min={1} max={31} value={f.day} required
+                onChange={(e) => setF({ ...f, day: e.target.value.replace(/\D/g, "").slice(0, 2) })} />
             </label>
           </div>
           <fieldset>

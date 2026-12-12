@@ -139,7 +139,11 @@ function ExpenseForm() {
     setMsg(null);
 
     let receiptRef: string | undefined = original ? receipt : undefined;
-    if (photo) {
+    let photoSkipped = false;
+    if (photo && !original && typeof navigator !== "undefined" && !navigator.onLine) {
+      // Sem internet não dá para enviar a foto: guarda o gasto sem ela.
+      photoSkipped = true;
+    } else if (photo) {
       try {
         receiptRef = await uploadReceipt(photo);
       } catch (e) {
@@ -191,7 +195,9 @@ function ExpenseForm() {
         return;
       }
       enqueue(body);
-      setMsg({ kind: "ok", text: "Sem conexão: guardado no celular e será enviado depois." });
+      setMsg({ kind: photoSkipped ? "warn" : "ok", text: photoSkipped
+        ? "Sem conexão: o gasto foi guardado no celular e será enviado depois, mas sem a foto. Anexe o comprovante editando o lançamento quando voltar a internet."
+        : "Sem conexão: guardado no celular e será enviado depois." });
     }
     setCents(0);
     setDescription("");
