@@ -13,7 +13,7 @@ type Expense = {
 
 export default function Dashboard() {
   const [month, setMonth] = useState(() => todayLocal().slice(0, 7));
-  const [data, setData] = useState<{ budget: number; expenses: Expense[] } | null>(null);
+  const [data, setData] = useState<{ budget: number; expenses: Expense[]; limits?: Record<string, number> } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [peopleList, setPeopleList] = useState<string[]>([]);
 
@@ -77,6 +77,10 @@ export default function Dashboard() {
       remaining,
       perDay: thisMonth && daysLeft > 0 && remaining > 0 ? remaining / daysLeft : null,
       daysLeft,
+      alerts: Object.entries(data.limits ?? {})
+        .map(([c, lim]) => ({ c, lim, spent: byCat.get(c) ?? 0 }))
+        .filter((a) => a.spent / a.lim >= 0.8)
+        .sort((a, b) => b.spent / b.lim - a.spent / a.lim),
       cats: [...byCat].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value),
       people: [...byPerson].map(([name, v]) => ({ name, ...v })),
       daily,
@@ -119,12 +123,30 @@ export default function Dashboard() {
             )}
           </section>
 
+          {stats.alerts.length > 0 && (
+            <section className="card alerts" role="status">
+              <h2>Atenção aos limites</h2>
+              <ul>
+                {stats.alerts.map((a) => {
+                  const over = a.spent > a.lim;
+                  return (
+                    <li key={a.c}>
+                      <span className={`st ${over ? "critical" : "warning"}`}>{over ? "✕" : "!"}</span>{" "}
+                      <strong>{a.c}</strong>: {brl(a.spent)} de {brl(a.lim)} ({Math.round((a.spent / a.lim) * 100)}%)
+                      {over ? ` · passou ${brl(a.spent - a.lim)}` : ` · restam ${brl(a.lim - a.spent)}`}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+
           <WhoPaid people={stats.people} />
 
           <div className="grid">
             <section className="card">
               <h2>Por categoria</h2>
-              {stats.cats.length ? <CategoryBars data={stats.cats} /> : <p className="muted">Sem gastos neste mês.</p>}
+              {stats.cats.length ? <CategoryBars data={stats.cats} limits={data.limits} /> : <p className="muted">Sem gastos neste mês.</p>}
             </section>
             <section className="card">
               <h2>Gasto por dia</h2>

@@ -33,7 +33,7 @@ function ExpenseForm() {
   const [method, setMethod] = useState("Pix");
   const [original, setOriginal] = useState<Original | null>(null);
   const [loadingEdit, setLoadingEdit] = useState(!!editRow);
-  const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ kind: "ok" | "err" | "warn"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const amountRef = useRef<HTMLInputElement>(null);
 
@@ -113,7 +113,14 @@ function ExpenseForm() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw Object.assign(new Error(json.error ?? "Erro ao salvar"), { server: true });
-      setMsg({ kind: "ok", text: `Salvo: ${body.description} ${brl(value)}` });
+      let text = `Salvo: ${body.description} ${brl(value)}`;
+      const a = json.alert as { category: string; spent: number; limit: number; pct: number } | null;
+      if (a) {
+        text += a.pct > 1
+          ? `. Atenção: ${a.category} passou do limite (${brl(a.spent)} de ${brl(a.limit)}).`
+          : `. Atenção: ${a.category} já usou ${Math.round(a.pct * 100)}% do limite (${brl(a.spent)} de ${brl(a.limit)}).`;
+      }
+      setMsg({ kind: a ? "warn" : "ok", text });
     } catch (e) {
       if ((e as { server?: boolean }).server) {
         setMsg({ kind: "err", text: (e as Error).message });
@@ -206,7 +213,7 @@ function ExpenseForm() {
           {editing && original && (
             <button type="button" className="danger" disabled={busy} onClick={remove}>Apagar lançamento</button>
           )}
-          {msg && <div className={msg.kind === "ok" ? "ok" : "error"} role="status">{msg.text}</div>}
+          {msg && <div className={msg.kind === "ok" ? "ok" : msg.kind === "warn" ? "warn" : "error"} role="status">{msg.text}</div>}
         </form>
       )}
     </>

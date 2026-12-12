@@ -2,23 +2,42 @@
 import { useState } from "react";
 import { brl } from "./format";
 
-/** Barras horizontais: gasto por categoria (uma série, sem legenda). */
-export function CategoryBars({ data }: { data: { label: string; value: number }[] }) {
-  const max = Math.max(...data.map((d) => d.value), 1);
+/** Barras horizontais: gasto por categoria (uma série). Se houver limite, mostra a marca e o status. */
+export function CategoryBars({
+  data,
+  limits = {},
+}: {
+  data: { label: string; value: number }[];
+  limits?: Record<string, number>;
+}) {
+  const max = Math.max(...data.map((d) => Math.max(d.value, limits[d.label] ?? 0)), 1);
   const total = data.reduce((s, d) => s + d.value, 0);
   return (
     <ul className="hbars">
-      {data.map((d) => (
-        <li key={d.label} title={`${d.label}: ${brl(d.value)} (${Math.round((d.value / total) * 100)}%)`}>
-          <div className="hbar-head">
-            <span>{d.label}</span>
-            <span className="num">{brl(d.value)}</span>
-          </div>
-          <div className="hbar-track">
-            <div className="hbar" style={{ width: `${(d.value / max) * 100}%` }} />
-          </div>
-        </li>
-      ))}
+      {data.map((d) => {
+        const lim = limits[d.label];
+        const pct = lim ? d.value / lim : 0;
+        const status = !lim ? null : pct > 1 ? "critical" : pct >= 0.8 ? "warning" : "good";
+        return (
+          <li key={d.label} title={`${d.label}: ${brl(d.value)} (${Math.round((d.value / total) * 100)}% do mês)`}>
+            <div className="hbar-head">
+              <span>
+                {status === "critical" && <span className="st critical" aria-label="acima do limite">✕ </span>}
+                {status === "warning" && <span className="st warning" aria-label="perto do limite">! </span>}
+                {d.label}
+              </span>
+              <span className="num">
+                {brl(d.value)}
+                {lim ? <span className="muted small"> de {brl(lim)} · {Math.round(pct * 100)}%</span> : null}
+              </span>
+            </div>
+            <div className="hbar-track">
+              <div className={`hbar ${status === "critical" ? "over" : ""}`} style={{ width: `${(d.value / max) * 100}%` }} />
+              {lim ? <div className="hbar-limit" style={{ left: `${(lim / max) * 100}%` }} /> : null}
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }

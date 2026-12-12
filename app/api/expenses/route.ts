@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { addExpense, deleteExpense, getBudget, getExpense, listExpenses, updateExpense, type NewExpense } from "@/lib/data";
 import { currentMonth, isISODate, isMonth } from "@/lib/dates";
 import { fail } from "@/lib/http";
+import { limitAlerts, listLimits } from "@/lib/limits";
 
 export const dynamic = "force-dynamic";
 
@@ -14,8 +15,12 @@ export async function GET(req: NextRequest) {
     }
     const m = req.nextUrl.searchParams.get("month");
     const month = isMonth(m) ? m : currentMonth();
-    const [expenses, budget] = await Promise.all([listExpenses(month), getBudget(month)]);
-    return NextResponse.json({ month, budget, expenses });
+    const [expenses, budget, limits] = await Promise.all([
+      listExpenses(month),
+      getBudget(month),
+      listLimits().catch(() => ({})),
+    ]);
+    return NextResponse.json({ month, budget, expenses, limits });
   } catch (e) {
     return fail(e);
   }
@@ -42,9 +47,23 @@ export async function POST(req: NextRequest) {
     const e = parseBody(await req.json());
     if (typeof e === "string") return fail(e, 400);
     await addExpense(e);
-    return NextResponse.json({ ok: true }, { status: 201 });
+    return NextResponse.json({ ok: true, alert: await alertFor(e.category, e.date.slice(0, 7)) }, { status: 201 });
   } catch (e) {
     return fail(e);
+  }
+}
+
+/** Depois de salvar, avisa se a categoria passou de 80% do limite no mês. */
+async function alertFor(category: string, month: string) {
+  try {
+    const limits = await listLimits();
+    if (!limits[category]) return null;
+    const spent = (await listExpenses(month))
+      .filter((x) => x.category === category)
+      .reduce((s, x) => s + x.amount, 0);
+    return limitAlerts({ [category]: spent }, { [category]: limits[category] })[0] ?? null;
+  } catch {
+    return null;
   }
 }
 

@@ -187,3 +187,23 @@ button.danger { font: inherit; font-weight: 600; padding: 12px; border-radius: 1
 /* Lista clicável */
 .list-link { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; color: inherit; text-decoration: none; }
 .edit-hint { color: var(--text-2); font-size: 1.1rem; }
+
+/* Limites */
+.hbar-track { position: relative; }
+.hbar.over { background: var(--critical); }
+.hbar-limit { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 2px solid var(--text); }
+.st { font-weight: 700; display: inline-block; min-width: 1.1em; text-align: center; border-radius: 4px; }
+.st.warning { background: var(--warning); color: #0b0b0b; }
+.st.critical { background: var(--critical); color: #fff; }
+.alerts ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.warn { color: var(--text); background: color-mix(in srgb, var(--warning) 25%, transparent); padding: 10px; border-radius: 10px; }
+.limit-row { display: grid; grid-template-columns: 1fr 150px; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--grid); }
+.limit-row:first-of-type { border-top: 0; }
+.limit-row .money input { padding: 8px 8px 8px 38px; font-size: 16px; }
+.limit-row .money-prefix { left: 10px; font-size: .9rem; }
+.menu { list-style: none; margin: 0; padding: 0; }
+.menu li a, .menu li button { display: flex; align-items: center; gap: 12px; padding: 14px 4px; border-top: 1px solid var(--grid); color: var(--text); text-decoration: none; font: inherit; width: 100%; background: none; border-left: 0; border-right: 0; border-bottom: 0; cursor: pointer; text-align: left; }
+.menu li:first-child a { border-top: 0; }
+.menu .menu-icon { width: 32px; height: 32px; border-radius: 8px; background: var(--page); display: grid; place-items: center; font-size: 1.1rem; }
+.menu .menu-text { flex: 1; }
+.menu .menu-sub { display: block; font-size: .82rem; color: var(--text-2); }

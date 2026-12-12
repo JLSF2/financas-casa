@@ -114,6 +114,11 @@ export async function appendValues(range: string, values: Cell[][]) {
   });
 }
 
+export async function sheetTitles(): Promise<string[]> {
+  const data = await call<{ sheets: { properties: { title: string } }[] }>(`?fields=sheets.properties.title`);
+  return data.sheets.map((s) => s.properties.title);
+}
+
 export async function sheetIdByTitle(title: string): Promise<number> {
   const data = await call<{ sheets: { properties: { sheetId: number; title: string } }[] }>(
     `?fields=sheets.properties`,
