@@ -33,6 +33,7 @@ export async function POST(req: NextRequest) {
       method: String(b.method ?? "").slice(0, 40),
       active: b.active !== false,
       card: String(b.card ?? "").slice(0, 60),
+      months: Number.isInteger(Number(b.months)) && Number(b.months) > 0 ? Math.min(Number(b.months), 600) : 0,
     });
     // Se o dia do gasto já chegou neste mês, lança agora (sem esperar o cron das 8h).
     // runFixed não duplica: confere o "Último mês lançado" e a origem fixo:<id>:<mês>.

@@ -241,3 +241,4 @@ button.danger { font: inherit; font-weight: 600; padding: 12px; border-radius: 1
 .card-sum-head { display: flex; justify-content: space-between; align-items: baseline; padding-right: 20px; }
 .card-name { font-weight: 600; }
 .card-pick { margin-top: 10px; }
+.months-field { margin-top: 10px; }
