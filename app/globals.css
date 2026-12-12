@@ -243,3 +243,4 @@ button.danger { font: inherit; font-weight: 600; padding: 12px; border-radius: 1
 .card-pick { margin-top: 10px; }
 .months-field { margin-top: 10px; }
 .tag-planned { display: inline-block; font-size: 11px; line-height: 1; padding: 3px 6px; border-radius: 999px; border: 1px dashed var(--text-2); color: var(--text-2); vertical-align: middle; margin-left: 4px; }
+.reminders { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }

@@ -2,9 +2,10 @@ import { addExpenses, listExpenses, type NewExpense } from "./data";
 import { daysInMonth, todayISO } from "./dates";
 import { getValues, updateValues } from "./sheets";
 import { ensureSheet, num, q } from "./store";
+import { formatDays, parseDays } from "../components/reminderRules";
 
 export const SHEET_FIXED = "Fixos";
-const HEAD = ["ID", "Descrição", "Categoria", "Valor (R$)", "Dia do mês", "Quem paga", "Forma de pagamento", "Ativo", "Último mês lançado", "Cartão", "Duração (meses)", "Meses lançados", "Dia do vencimento"];
+const HEAD = ["ID", "Descrição", "Categoria", "Valor (R$)", "Dia do mês", "Quem paga", "Forma de pagamento", "Ativo", "Último mês lançado", "Cartão", "Duração (meses)", "Meses lançados", "Dia do vencimento", "Dias de aviso"];
 
 export type Fixed = {
   row: number;
@@ -23,6 +24,8 @@ export type Fixed = {
   launched: number;
   /** 0 = sem lembrete de vencimento */
   dueDay: number;
+  /** dias antes do vencimento para avisar; vazio = padrão */
+  remindDays: number[];
 };
 
 /** O fixo já foi lançado todas as vezes previstas? */
@@ -30,7 +33,7 @@ export const isFinished = (f: Pick<Fixed, "months" | "launched">) => f.months > 
 
 export async function listFixed(): Promise<Fixed[]> {
   await ensureSheet(SHEET_FIXED, HEAD);
-  const rows = await getValues(`${q(SHEET_FIXED)}!A2:M`);
+  const rows = await getValues(`${q(SHEET_FIXED)}!A2:N`);
   const out: Fixed[] = [];
   rows.forEach((r, i) => {
     if (!r[1]) return;
@@ -49,12 +52,14 @@ export async function listFixed(): Promise<Fixed[]> {
       months: Math.max(Math.round(num(r[10])) || 0, 0),
       launched: Math.max(Math.round(num(r[11])) || 0, 0),
       dueDay: Math.min(Math.max(Math.round(num(r[12])) || 0, 0), 31),
+      remindDays: parseDays(r[13]),
     });
   });
   return out;
 }
 
-export async function saveFixed(f: Omit<Fixed, "row" | "id" | "lastMonth" | "card" | "months" | "launched" | "dueDay"> & { row?: number; card?: string; months?: number; dueDay?: number }) {
+export async function saveFixed(f: Omit<Fixed, "row" | "id" | "lastMonth" | "card" | "months" | "launched" | "dueDay" | "remindDays"> & { row?: number; card?: string; months?: number; dueDay?: number; remindDays?: number[] }) {
+  const remind = formatDays(f.remindDays ?? []);
   const due = f.dueDay && f.dueDay >= 1 && f.dueDay <= 31 ? f.dueDay : "";
   const months = f.months && f.months > 0 ? f.months : "";
   await ensureSheet(SHEET_FIXED, HEAD);
@@ -62,14 +67,14 @@ export async function saveFixed(f: Omit<Fixed, "row" | "id" | "lastMonth" | "car
   if (f.row) {
     await updateValues(`${q(SHEET_FIXED)}!B${f.row}:H${f.row}`, [values]);
     await updateValues(`${q(SHEET_FIXED)}!J${f.row}:K${f.row}`, [[f.card ?? "", months]]);
-    await updateValues(`${q(SHEET_FIXED)}!M${f.row}`, [[due]]);
+    await updateValues(`${q(SHEET_FIXED)}!M${f.row}:N${f.row}`, [[due, remind]]);
     return;
   }
   const rows = await getValues(`${q(SHEET_FIXED)}!A:A`);
   const row = rows.length + 1;
   const id = Math.random().toString(36).slice(2, 8);
   // "Último mês lançado" começa vazio: o gasto entra no mês atual se o dia já passou.
-  await updateValues(`${q(SHEET_FIXED)}!A${row}:M${row}`, [[id, ...values, "", f.card ?? "", months, 0, due]]);
+  await updateValues(`${q(SHEET_FIXED)}!A${row}:N${row}`, [[id, ...values, "", f.card ?? "", months, 0, due, remind]]);
 }
 
 /** Lança os gastos fixos do mês cujo dia já chegou. Pode rodar várias vezes sem duplicar. */

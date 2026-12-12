@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { listCards, removeCard, saveCard } from "@/lib/cards";
 import { fail } from "@/lib/http";
+import { parseDays } from "@/components/reminderRules";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,7 @@ export async function POST(req: NextRequest) {
       owner: String(b.owner ?? "").slice(0, 60),
       closingDay: Number(b.closingDay),
       dueDay: Number(b.dueDay),
+      remindDays: Array.isArray(b.remindDays) ? parseDays(b.remindDays.join(",")) : [],
     });
     return NextResponse.json({ ok: true, cards: await listCards() });
   } catch (e) {

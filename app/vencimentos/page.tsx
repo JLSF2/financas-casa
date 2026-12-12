@@ -102,11 +102,12 @@ export default function Vencimentos() {
         <section className="card form">
           <h2>Lembretes</h2>
           <p className="muted small" style={{ margin: 0 }}>
-            O aviso chega às 8h, alguns dias antes, no dia do vencimento e no dia seguinte, se ainda não estiver marcado como pago.
+            Um aviso por dia, às 8h, até a conta ser marcada como paga. Abaixo fica o padrão: alguns dias antes, no dia e no dia seguinte.
+            Para escolher outros dias numa conta, edite o gasto fixo ou o cartão.
             Os celulares precisam estar com as <Link href="/notificacoes">notificações ativadas</Link>.
           </p>
           <fieldset>
-            <legend>Avisar quantos dias antes</legend>
+            <legend>Padrão: avisar quantos dias antes</legend>
             <div className="chips">
               {[1, 2, 3, 5, 7].map((n) => (
                 <button type="button" key={n} className={settings.daysBefore === n ? "chip on" : "chip"} aria-pressed={settings.daysBefore === n}

@@ -6,6 +6,7 @@ import { listExpenses } from "./data";
 import { daysInMonth, nowStamp, todayISO } from "./dates";
 import { isFinished, listFixed } from "./fixed";
 import { sendTo } from "./push";
+import { defaultDays } from "../components/reminderRules";
 import { appendValues, getValues, sheetIdByTitle, batchUpdate } from "./sheets";
 import { ensureSheet, getConfig, q, setConfig } from "./store";
 
@@ -21,6 +22,8 @@ export type Due = {
   who: string; // quem paga / dono do cartão
   paid: boolean;
   daysLeft: number;
+  /** dias escolhidos para esta conta; vazio = padrão */
+  remindDays: number[];
 };
 
 export type ReminderSettings = { daysBefore: number; to: "dono" | "todos" };
@@ -68,7 +71,7 @@ export async function listDues(today = todayISO(), back = 10, ahead = 35): Promi
       const dueDate = clamp(month, f.dueDay);
       if (dueDate < from || dueDate > to) continue;
       const key = `fixo:${f.id}:${month}`;
-      out.push({ key, kind: "fixo", title: f.description, amount: f.amount, dueDate, who: f.paidBy, paid: paid.has(key), daysLeft: diffDays(today, dueDate) });
+      out.push({ key, kind: "fixo", title: f.description, amount: f.amount, dueDate, who: f.paidBy, paid: paid.has(key), daysLeft: diffDays(today, dueDate), remindDays: f.remindDays });
     }
   }
   const cardExp = all.filter((e) => isCard(e.method));
@@ -78,7 +81,7 @@ export async function listDues(today = todayISO(), back = 10, ahead = 35): Promi
     for (const b of groupBills(mine, c.closingDay, c.dueDay)) {
       if (!b.dueDate || b.dueDate < from || b.dueDate > to || b.total <= 0) continue;
       const key = `fatura:${c.id}:${b.closeMonth}`;
-      out.push({ key, kind: "fatura", title: `Fatura ${c.name}`, amount: Math.round(b.total * 100) / 100, dueDate: b.dueDate, who: c.owner, paid: paid.has(key), daysLeft: diffDays(today, b.dueDate) });
+      out.push({ key, kind: "fatura", title: `Fatura ${c.name}`, amount: Math.round(b.total * 100) / 100, dueDate: b.dueDate, who: c.owner, paid: paid.has(key), daysLeft: diffDays(today, b.dueDate), remindDays: c.remindDays });
     }
   }
   return out.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.title.localeCompare(b.title));
@@ -104,9 +107,10 @@ export async function markPaid(key: string, paid: boolean, info: { title: string
 const brl = (n: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(n);
 const when = (d: number) => (d === 0 ? "vence hoje" : d === 1 ? "vence amanhã" : d > 1 ? `vence em ${d} dias` : `venceu há ${-d} ${d === -1 ? "dia" : "dias"}`);
 
-/** Quais vencimentos avisar hoje: no prazo escolhido antes, no dia e no dia seguinte (se não foi pago). */
+/** Quais vencimentos avisar hoje: nos dias escolhidos para a conta (ou no padrão), se não foi pago. */
 export function dueToday(dues: Due[], daysBefore: number) {
-  return dues.filter((d) => !d.paid && (d.daysLeft === daysBefore || d.daysLeft === 0 || d.daysLeft === -1));
+  const fallback = defaultDays(daysBefore);
+  return dues.filter((d) => !d.paid && (d.remindDays.length ? d.remindDays : fallback).includes(d.daysLeft));
 }
 
 export async function sendReminders(today = todayISO()) {

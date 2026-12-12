@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { listFixed, runFixed, saveFixed } from "@/lib/fixed";
 import { fail } from "@/lib/http";
+import { parseDays } from "@/components/reminderRules";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,7 @@ export async function POST(req: NextRequest) {
       method: String(b.method ?? "").slice(0, 40),
       active: b.active !== false,
       card: String(b.card ?? "").slice(0, 60),
+      remindDays: Array.isArray(b.remindDays) ? parseDays(b.remindDays.join(",")) : [],
       dueDay: Number.isInteger(Number(b.dueDay)) && Number(b.dueDay) >= 1 && Number(b.dueDay) <= 31 ? Number(b.dueDay) : 0,
       months: Number.isInteger(Number(b.months)) && Number(b.months) > 0 ? Math.min(Number(b.months), 600) : 0,
     });
