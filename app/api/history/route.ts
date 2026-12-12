@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { listBudgets, listExpenses } from "@/lib/data";
 import { currentMonth, isMonth } from "@/lib/dates";
 import { fail } from "@/lib/http";
+import { rankPlaces } from "@/lib/places";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +44,8 @@ export async function GET(req: NextRequest) {
       r.count++;
       r.byCategory[e.category] = (r.byCategory[e.category] ?? 0) + e.amount;
     }
-    return NextResponse.json({ from, to, months: rows });
+    const places = rankPlaces(expenses.filter((e) => idx.has(e.date.slice(0, 7)))).slice(0, 30);
+    return NextResponse.json({ from, to, months: rows, places });
   } catch (e) {
     return fail(e);
   }

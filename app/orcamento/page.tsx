@@ -4,7 +4,7 @@ import BackLink from "@/components/BackLink";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import MonthPicker from "@/components/MonthPicker";
-import { brl, monthLabel, todayLocal } from "@/components/format";
+import { brl, monthLabel, shiftMonth, todayLocal } from "@/components/format";
 import MoneyInput, { toCents } from "@/components/MoneyInput";
 
 type Budget = { month: string; amount: number };
@@ -90,6 +90,18 @@ function OrcamentoInner() {
   }
 
   const prev = budgets.filter((b) => b.month < month && b.amount > 0).at(-1);
+  const thisMonth = todayLocal().slice(0, 7);
+  const nextMonth = shiftMonth(thisMonth, 1);
+
+  // Planejamento: o que já está comprometido no mês escolhido (fixos, parcelas, lançamentos com data marcada).
+  const [plan, setPlan] = useState<{ month: string; fixed: number; installments: number; other: number; total: number } | null>(null);
+  useEffect(() => {
+    setPlan(null);
+    if (month < thisMonth) return;
+    let alive = true;
+    fetch(`/api/plan?month=${month}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => alive && setPlan(j)).catch(() => {});
+    return () => { alive = false; };
+  }, [month, thisMonth]);
 
   return (
     <>
@@ -108,13 +120,36 @@ function OrcamentoInner() {
             Usar o mesmo de {monthLabel(prev.month).toLowerCase()} ({brl(prev.amount)})
           </button>
         )}
+        {plan && plan.month === month && plan.total > 0 && (
+          <div className="plan small">
+            <div>
+              Já comprometido: <strong>{brl(plan.total)}</strong>
+              <span className="muted">
+                {" "}({[plan.fixed > 0 && `fixos ${brl(plan.fixed)}`, plan.installments > 0 && `parcelas ${brl(plan.installments)}`,
+                  plan.other > 0 && `${month === thisMonth ? "já gasto" : "outros lançados"} ${brl(plan.other)}`].filter(Boolean).join(" · ")})
+              </span>
+            </div>
+            {cents > 0 && (
+              <div className={cents / 100 - plan.total < 0 ? "neg" : ""}>
+                {cents / 100 - plan.total >= 0
+                  ? <>Sobram {brl(cents / 100 - plan.total)} para o resto do mês</>
+                  : <>O orçamento não cobre o comprometido: faltam {brl(plan.total - cents / 100)}</>}
+              </div>
+            )}
+          </div>
+        )}
         <button className="primary">Salvar orçamento</button>
         {msg && <div className="ok" role="status">{msg}</div>}
+        {month === thisMonth && (
+          <button type="button" className="link" onClick={() => { setMonth(nextMonth); setMsg(null); }}>
+            Planejar {monthLabel(nextMonth).toLowerCase()} →
+          </button>
+        )}
       </form>
       <section className="card">
         <h2>Limite por categoria</h2>
         <p className="muted small">
-          Vale para todos os meses. O Painel avisa quando uma categoria passa de 80% do limite.
+          Vale para todos os meses (inclusive os próximos). O Painel avisa quando uma categoria passa de 80% do limite.
         </p>
         {Object.keys(limits).length === 0 && <p className="muted">Nenhum limite ainda.</p>}
         {Object.entries(limits).sort((x, y) => x[0].localeCompare(y[0], "pt-BR")).map(([c, v]) => (

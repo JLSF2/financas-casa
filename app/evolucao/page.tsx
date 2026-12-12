@@ -6,12 +6,16 @@ import { brl, brl0, monthLabel, monthShort, shiftMonth, todayLocal } from "@/com
 
 type Row = { month: string; total: number; count: number; budget: number; byCategory: Record<string, number> };
 const PRESETS = [3, 6, 12];
+type Place = { name: string; total: number; count: number; category: string };
 
 export default function Evolucao() {
   const now = todayLocal().slice(0, 7);
   const [to, setTo] = useState(now);
   const [from, setFrom] = useState(shiftMonth(now, -5));
   const [rows, setRows] = useState<Row[] | null>(null);
+  const [places, setPlaces] = useState<Place[]>([]);
+  const [placeSort, setPlaceSort] = useState<"total" | "count">("total");
+  const [allPlaces, setAllPlaces] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const reqId = useRef(0);
@@ -25,6 +29,7 @@ export default function Evolucao() {
       if (id !== reqId.current) return; // resposta antiga: outro mês já foi pedido
       if (!res.ok) throw new Error(json.error);
       setRows(json.months);
+      setPlaces(json.places ?? []);
     } catch (e) {
       if (id !== reqId.current) return;
       setError(e instanceof Error ? e.message : "Erro ao carregar");
@@ -179,6 +184,43 @@ export default function Evolucao() {
               </p>
             </section>
           )}
+          {places.length > 0 && (() => {
+            const sorted = [...places].sort((a, b) => (placeSort === "total" ? b.total - a.total : b.count - a.count || b.total - a.total));
+            const shown = allPlaces ? sorted.slice(0, 15) : sorted.slice(0, 5);
+            const max = placeSort === "total" ? sorted[0].total : sorted[0].count;
+            return (
+              <section className="card">
+                <div className="row-between">
+                  <h2>Onde mais gastam</h2>
+                  <div className="chips" role="group" aria-label="Ordenar por">
+                    <button type="button" className={placeSort === "total" ? "chip on" : "chip"} aria-pressed={placeSort === "total"} onClick={() => setPlaceSort("total")}>Valor</button>
+                    <button type="button" className={placeSort === "count" ? "chip on" : "chip"} aria-pressed={placeSort === "count"} onClick={() => setPlaceSort("count")}>Vezes</button>
+                  </div>
+                </div>
+                <ol className="places">
+                  {shown.map((p) => {
+                    const v = placeSort === "total" ? p.total : p.count;
+                    return (
+                      <li key={p.name}>
+                        <div className="place-line">
+                          <span className="place-name">{p.name}</span>
+                          <span className="num">{placeSort === "total" ? brl0(p.total) : `${p.count}x`}</span>
+                        </div>
+                        <div className="place-bar" aria-hidden><span style={{ width: `${Math.max(3, (v / max) * 100)}%` }} /></div>
+                        <div className="muted small">
+                          {p.category} · {p.count} {p.count === 1 ? "vez" : "vezes"} · média {brl0(p.total / p.count)} por compra
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+                {sorted.length > 5 && (
+                  <button type="button" className="link" onClick={() => setAllPlaces(!allPlaces)}>{allPlaces ? "Ver menos" : "Ver mais"}</button>
+                )}
+                <p className="muted small">Agrupa pela descrição do lançamento. Gastos fixos ficam de fora.</p>
+              </section>
+            );
+          })()}
           {s.months === 0 && <div className="card muted">Nenhum gasto lançado nesse período.</div>}
         </>
       )}

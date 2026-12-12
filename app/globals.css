@@ -250,3 +250,12 @@ button.danger { font: inherit; font-weight: 600; padding: 12px; border-radius: 1
 .hour:disabled { opacity: .55; cursor: default; }
 .forecast { margin-top: 8px; font-size: .92rem; }
 .forecast.neg strong { color: var(--critical); }
+.plan { background: var(--page); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.plan .neg { color: var(--critical); font-weight: 600; }
+.places { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.place-line { display: flex; justify-content: space-between; gap: 8px; }
+.place-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.place-bar { height: 6px; background: var(--grid); border-radius: 999px; margin: 4px 0; overflow: hidden; }
+.place-bar span { display: block; height: 100%; background: var(--series); border-radius: 999px; }
+.row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.row-between h2 { margin: 0; }
