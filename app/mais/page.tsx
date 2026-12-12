@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 const ITEMS = [
   { href: "/orcamento", icon: "◉", title: "Orçamento e limites", sub: "Orçamento do mês e limite por categoria" },
+  { href: "/categorias", icon: "▤", title: "Categorias", sub: "Criar, renomear ou remover categorias de gastos" },
   { href: "/fixos", icon: "↻", title: "Gastos fixos", sub: "Aluguel, internet, assinaturas lançados todo mês" },
   { href: "/fatura", icon: "▭", title: "Fatura do cartão", sub: "Gastos no cartão agrupados pela fatura" },
   { href: "/notificacoes", icon: "✉", title: "Resumo semanal", sub: "Notificação no celular toda segunda-feira" },

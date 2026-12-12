@@ -4,6 +4,7 @@ import BackLink from "@/components/BackLink";
 import { useRouter, useSearchParams } from "next/navigation";
 import { brl, todayLocal } from "@/components/format";
 import { enqueue } from "@/components/offline";
+import { cacheCategories } from "@/components/categoriesCache";
 import MoneyInput, { toCents } from "@/components/MoneyInput";
 import { receiptUrl, uploadReceipt } from "@/components/receipt";
 
@@ -34,6 +35,8 @@ function ExpenseForm() {
   const [method, setMethod] = useState("Pix");
   const [original, setOriginal] = useState<Original | null>(null);
   const [installments, setInstallments] = useState(1);
+  const [newCatOpen, setNewCatOpen] = useState(false);
+  const [newCat, setNewCat] = useState("");
   const [origin, setOrigin] = useState("");
   const [receipt, setReceipt] = useState(""); // ref já salvo
   const [photo, setPhoto] = useState<File | null>(null);
@@ -50,12 +53,19 @@ function ExpenseForm() {
       if (last.paidBy) setPaidBy(last.paidBy);
       if (METHODS.some((m) => m.id === last.method)) setMethod(last.method);
     }
-    const apply = (c: Config) => {
+    const apply = (raw: Partial<Config>) => {
+      const c: Config = {
+        categories: raw.categories?.length ? raw.categories : ["Outros"],
+        people: raw.people ?? [],
+        methods: raw.methods ?? [],
+      };
       setConfig(c);
       setCategory((cur) => cur || c.categories[0]);
-      setPaidBy((cur) => cur || c.people[0]);
+      setPaidBy((cur) => cur || c.people[0] || "");
     };
-    if (cached) apply(JSON.parse(cached));
+    if (cached) {
+      try { apply(JSON.parse(cached)); } catch { localStorage.removeItem(CONFIG_KEY); }
+    }
     fetch("/api/config")
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((c: Config) => {
@@ -175,6 +185,23 @@ function ExpenseForm() {
     router.push(`/?month=${original.date.slice(0, 7)}`);
   }
 
+  async function createCategory() {
+    const name = newCat.trim();
+    if (!name) return;
+    setBusy(true);
+    const r = await fetch("/api/categories", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }),
+    }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : { error: "Sem conexão" };
+    setBusy(false);
+    if (!r || !r.ok) return setMsg({ kind: "err", text: j.error ?? "Erro ao criar categoria" });
+    setConfig((c) => (c ? { ...c, categories: j.categories } : c));
+    cacheCategories(j.categories);
+    setCategory(j.name);
+    setNewCatOpen(false);
+    setNewCat("");
+  }
+
   const categories = config?.categories ?? ["Outros"];
   const editing = !!editRow;
 
@@ -205,10 +232,23 @@ function ExpenseForm() {
           </label>
           <label>
             Categoria
-            <select value={category} onChange={(e) => setCategory(e.target.value)}>
-              {!categories.includes(category) && category && <option>{category}</option>}
-              {categories.map((c) => <option key={c}>{c}</option>)}
-            </select>
+            {newCatOpen ? (
+              <div className="new-cat">
+                <input value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="Nome da nova categoria"
+                  maxLength={60} autoFocus aria-label="Nome da nova categoria" />
+                <button type="button" className="chip on" disabled={!newCat.trim() || busy} onClick={createCategory}>Criar</button>
+                <button type="button" className="chip" onClick={() => { setNewCatOpen(false); setNewCat(""); }}>Cancelar</button>
+              </div>
+            ) : (
+              <select value={category} onChange={(e) => {
+                if (e.target.value === "__new__") { setNewCatOpen(true); return; }
+                setCategory(e.target.value);
+              }}>
+                {!categories.includes(category) && category && <option>{category}</option>}
+                {categories.map((c) => <option key={c}>{c}</option>)}
+                <option value="__new__">+ Nova categoria...</option>
+              </select>
+            )}
           </label>
           <fieldset>
             <legend>Pagou como?</legend>

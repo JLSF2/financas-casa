@@ -227,3 +227,12 @@ button.danger { font: inherit; font-weight: 600; padding: 12px; border-radius: 1
 .add-limit .primary { grid-column: 1 / -1; padding: 12px; }
 .add-limit .money input { padding: 12px 8px 12px 40px; }
 .add-limit .money-prefix { left: 10px; }
+
+/* Categorias */
+.add-cat { display: flex; gap: 8px; }
+.add-cat input { flex: 1; }
+.add-cat .primary { padding: 10px 18px; }
+.rename, .new-cat { display: flex; gap: 6px; align-items: center; width: 100%; }
+.rename input, .new-cat input { flex: 1; min-width: 0; }
+.list .chip { padding: 6px 12px; font-size: .85rem; }
+.form label.photo-btn { border: 2px dashed var(--grid); padding: 12px; }

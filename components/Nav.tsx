@@ -9,7 +9,7 @@ const tabs = [
   { href: "/mais", label: "Mais", icon: "☰" },
 ];
 
-const MORE = ["/mais", "/orcamento", "/fixos", "/fatura", "/notificacoes"];
+const MORE = ["/mais", "/orcamento", "/categorias", "/fixos", "/fatura", "/notificacoes"];
 
 export default function Nav() {
   const path = usePathname();

@@ -1,6 +1,7 @@
 "use client";
 import { Suspense, useEffect, useState } from "react";
 import BackLink from "@/components/BackLink";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import MonthPicker from "@/components/MonthPicker";
 import { brl, monthLabel, todayLocal } from "@/components/format";
@@ -131,6 +132,7 @@ function OrcamentoInner() {
             <button className="primary" disabled={!newCents}>Adicionar</button>
           </form>
         )}
+        <p className="small"><Link href="/categorias">Criar ou editar categorias</Link></p>
         {limitMsg && <div className="ok small" role="status">{limitMsg}</div>}
       </section>
 

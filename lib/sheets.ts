@@ -103,6 +103,14 @@ export async function updateValues(range: string, values: Cell[][]) {
   });
 }
 
+export async function batchUpdateValues(data: { range: string; values: Cell[][] }[]) {
+  if (!data.length) return;
+  return call(`/values:batchUpdate`, {
+    method: "POST",
+    body: JSON.stringify({ valueInputOption: "USER_ENTERED", data }),
+  });
+}
+
 export async function appendValues(range: string, values: Cell[][]) {
   const q = new URLSearchParams({
     valueInputOption: "USER_ENTERED",
