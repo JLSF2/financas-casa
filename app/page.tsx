@@ -12,9 +12,14 @@ type Expense = {
   amount: number; paidBy: string; method: string; receipt?: string; card?: string;
 };
 
+type Upcoming = {
+  id: string; description: string; category: string; amount: number; date: string;
+  paidBy: string; method: string; card: string; overdue: boolean;
+};
+
 export default function Dashboard() {
   const [month, setMonth] = useState(() => todayLocal().slice(0, 7));
-  const [data, setData] = useState<{ budget: number; expenses: Expense[]; limits?: Record<string, number> } | null>(null);
+  const [data, setData] = useState<{ budget: number; expenses: Expense[]; limits?: Record<string, number>; upcoming?: Upcoming[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [peopleList, setPeopleList] = useState<string[]>([]);
   const [summary, setSummary] = useState<{ week: number; prevWeek: number; topCategory: { name: string; value: number } | null } | null>(null);
@@ -80,9 +85,14 @@ export default function Dashboard() {
     const today = todayLocal();
     const thisMonth = today.startsWith(month);
     const daysLeft = thisMonth ? days - Number(today.slice(8, 10)) + 1 : 0;
-    const remaining = data.budget - spent;
+    const upcoming = data.upcoming ?? [];
+    const planned = upcoming.reduce((s, u) => s + u.amount, 0);
+    // Fixos a vencer já saem do que sobra, para o orçamento refletir o compromisso do mês.
+    const remaining = data.budget - spent - planned;
     return {
       spent,
+      planned,
+      upcoming,
       remaining,
       perDay: thisMonth && daysLeft > 0 && remaining > 0 ? remaining / daysLeft : null,
       daysLeft,
@@ -111,9 +121,12 @@ export default function Dashboard() {
           <section className="card hero">
             {data.budget > 0 ? (
               <>
-                <div className="hero-label">{stats.remaining >= 0 ? "Ainda pode gastar" : "Passou do orçamento em"}</div>
+                <div className="hero-label">{stats.remaining >= 0 ? "Ainda pode gastar" : stats.spent <= data.budget ? "Com os fixos a vencer, passa do orçamento em" : "Passou do orçamento em"}</div>
                 <div className={`hero-number ${stats.remaining < 0 ? "neg" : ""}`}>{brl(Math.abs(stats.remaining))}</div>
                 <div className="muted">Gasto {brl(stats.spent)} de {brl(data.budget)}</div>
+                {stats.planned > 0 && (
+                  <div className="muted small">Já descontados {brl(stats.planned)} de gastos fixos a vencer</div>
+                )}
                 <BudgetMeter spent={stats.spent} budget={data.budget} />
                 {stats.perDay !== null && (
                   <div className="hint">
@@ -125,6 +138,7 @@ export default function Dashboard() {
               <>
                 <div className="hero-label">Gasto no mês</div>
                 <div className="hero-number">{brl(stats.spent)}</div>
+                {stats.planned > 0 && <div className="muted small">Mais {brl(stats.planned)} de gastos fixos a vencer</div>}
                 <div className="hint">
                   Nenhum orçamento definido para este mês. <Link href={`/orcamento?month=${month}`}>Definir orçamento</Link>
                 </div>
@@ -179,6 +193,28 @@ export default function Dashboard() {
               <DailyColumns values={stats.daily} month={month} />
             </section>
           </div>
+
+          {stats.upcoming.length > 0 && (
+            <section className="card">
+              <h2>Fixos a vencer <span className="muted small">· {brl(stats.planned)}</span></h2>
+              <ul className="list">
+                {stats.upcoming.map((u) => (
+                  <li key={u.id}>
+                    <Link href="/fixos" className="list-link" aria-label={`Ver gasto fixo ${u.description}`}>
+                      <div className="list-main">
+                        <div>{u.description} <span className="tag-planned">{u.overdue ? "pendente" : "previsto"}</span></div>
+                        <div className="muted small">
+                          {u.overdue ? "Vence" : "Vence em"} {dateBR(u.date)} · {u.category}{u.paidBy && ` · ${u.paidBy}`}{u.method && ` · ${u.card || u.method}`}
+                        </div>
+                      </div>
+                      <div className="num muted">{brl(u.amount)}</div>
+                      <span className="edit-hint" aria-hidden>›</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <section className="card">
             <h2>Lançamentos ({data.expenses.length}) <span className="muted small">· toque para editar</span></h2>

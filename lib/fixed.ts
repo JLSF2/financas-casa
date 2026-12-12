@@ -100,3 +100,37 @@ export async function runFixed(today = todayISO()): Promise<NewExpense[]> {
   }
   return toAdd;
 }
+
+export type UpcomingFixed = {
+  id: string; description: string; category: string; amount: number; date: string;
+  paidBy: string; method: string; card: string; overdue: boolean;
+};
+
+const monthIndex = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1;
+
+/**
+ * Fixos que ainda vão entrar no mês (o dia não chegou ou o lançamento ainda não rodou).
+ * Servem para o Painel descontar do orçamento antes do lançamento de fato.
+ * Não inclui o que já está na planilha (mesma origem fixo:<id>:<mês>), então nunca conta duas vezes.
+ */
+export async function upcomingFixed(month: string, existingOrigins: Set<string>, today = todayISO()): Promise<UpcomingFixed[]> {
+  const cur = today.slice(0, 7);
+  if (month < cur) return []; // meses passados não são lançados retroativamente
+  const out: UpcomingFixed[] = [];
+  for (const f of await listFixed()) {
+    if (!f.active || f.lastMonth >= month || isFinished(f)) continue;
+    if (existingOrigins.has(`fixo:${f.id}:${month}`)) continue;
+    if (f.months > 0) {
+      // quantos lançamentos ainda faltam até o mês pedido (inclusive)
+      const needed = monthIndex(month) - monthIndex(cur) + 1 - (f.lastMonth >= cur ? 1 : 0);
+      if (needed > f.months - f.launched) continue;
+    }
+    const day = Math.min(f.day, daysInMonth(month));
+    const date = `${month}-${String(day).padStart(2, "0")}`;
+    out.push({
+      id: f.id, description: f.description, category: f.category, amount: f.amount, date,
+      paidBy: f.paidBy, method: f.method, card: f.card, overdue: date <= today,
+    });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}

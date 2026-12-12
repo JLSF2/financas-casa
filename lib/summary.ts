@@ -1,5 +1,6 @@
 import { getBudget, listExpenses } from "./data";
 import { daysInMonth, todayISO } from "./dates";
+import { upcomingFixed } from "./fixed";
 
 const brl = (n: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(n);
 
@@ -22,7 +23,9 @@ export async function weeklySummary(today = todayISO()) {
   const prevWeek = sum(prevStart, prevEnd);
   const monthSpent = all.filter((e) => e.date.startsWith(month) && e.date <= today).reduce((s, e) => s + e.amount, 0);
   const daysLeft = daysInMonth(month) - Number(today.slice(8, 10)) + 1;
-  const remaining = budget - monthSpent;
+  const origins = new Set(all.filter((e) => e.date.startsWith(month)).map((e) => e.origin).filter(Boolean) as string[]);
+  const planned = (await upcomingFixed(month, origins, today).catch(() => [])).reduce((s, u) => s + u.amount, 0);
+  const remaining = budget - monthSpent - planned;
   const perDay = budget > 0 && remaining > 0 ? remaining / daysLeft : null;
   const byCat = new Map<string, number>();
   for (const e of all) if (e.date >= weekStart && e.date <= today) byCat.set(e.category, (byCat.get(e.category) ?? 0) + e.amount);
@@ -31,13 +34,13 @@ export async function weeklySummary(today = todayISO()) {
   const lines = [`Últimos 7 dias: ${brl(week)}${prevWeek > 0 ? ` (${week >= prevWeek ? "+" : ""}${Math.round(((week - prevWeek) / prevWeek) * 100)}% vs semana anterior)` : ""}.`];
   if (budget > 0) {
     lines.push(remaining >= 0
-      ? `Restam ${brl(remaining)} do orçamento do mês${perDay ? `, ${brl(perDay)} por dia` : ""}.`
+      ? `Restam ${brl(remaining)} do orçamento do mês${planned > 0 ? ` (já descontando ${brl(planned)} de fixos a vencer)` : ""}${perDay ? `, ${brl(perDay)} por dia` : ""}.`
       : `O orçamento do mês passou ${brl(-remaining)}.`);
   } else {
     lines.push(`No mês: ${brl(monthSpent)}.`);
   }
   return {
-    week, prevWeek, monthSpent, budget, remaining, perDay, daysLeft,
+    week, prevWeek, monthSpent, planned, budget, remaining, perDay, daysLeft,
     topCategory: top ? { name: top[0], value: top[1] } : null,
     title: "Resumo da semana",
     body: lines.join(" "),

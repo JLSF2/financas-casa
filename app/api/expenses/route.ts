@@ -4,6 +4,7 @@ import { currentMonth, isISODate, isMonth } from "@/lib/dates";
 import { fail } from "@/lib/http";
 import { splitInstallments } from "@/lib/installments";
 import { limitAlerts, listLimits } from "@/lib/limits";
+import { upcomingFixed } from "@/lib/fixed";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,9 @@ export async function GET(req: NextRequest) {
       getBudget(month),
       listLimits().catch(() => ({})),
     ]);
-    return NextResponse.json({ month, budget, expenses, limits });
+    const origins = new Set(expenses.map((e) => e.origin).filter(Boolean) as string[]);
+    const upcoming = await upcomingFixed(month, origins).catch(() => []);
+    return NextResponse.json({ month, budget, expenses, limits, upcoming });
   } catch (e) {
     return fail(e);
   }
