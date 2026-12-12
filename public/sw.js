@@ -1,7 +1,7 @@
 // Service worker: guarda as telas para abrir sem internet.
 // Dados (/api) sempre vão para a rede; o envio offline é tratado pela fila no app.
-const CACHE = "casa-financas-v1";
-const SHELL = ["/", "/lancar", "/orcamento", "/manifest.webmanifest", "/icons/icon-192.png"];
+const CACHE = "casa-financas-v2";
+const SHELL = ["/", "/lancar", "/evolucao", "/orcamento", "/manifest.webmanifest", "/icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {}));

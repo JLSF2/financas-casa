@@ -26,7 +26,7 @@ export function CategoryBars({ data }: { data: { label: string; value: number }[
 /** Colunas: gasto por dia do mês, com tooltip ao tocar/passar o mouse. */
 export function DailyColumns({ values, month }: { values: number[]; month: string }) {
   const [hover, setHover] = useState<number | null>(null);
-  const W = 640, H = 180, padL = 4, padB = 22, padT = 8;
+  const W = 360, H = 150, padL = 2, padB = 18, padT = 6;
   const n = values.length;
   const max = Math.max(...values, 1);
   const slot = (W - padL) / n;
@@ -52,7 +52,7 @@ export function DailyColumns({ values, month }: { values: number[]; month: strin
                 </g>
               )}
               {(i === 0 || (i + 1) % 5 === 0) && (
-                <text x={x + slot / 2} y={H - 6} className="tick">{i + 1}</text>
+                <text x={x + slot / 2} y={H - 4} className="tick">{i + 1}</text>
               )}
             </g>
           );
