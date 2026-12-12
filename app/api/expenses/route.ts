@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { addExpense, deleteExpense, getBudget, listExpenses } from "@/lib/data";
+import { addExpense, deleteExpense, getBudget, getExpense, listExpenses, updateExpense, type NewExpense } from "@/lib/data";
 import { currentMonth, isISODate, isMonth } from "@/lib/dates";
 import { fail } from "@/lib/http";
 
@@ -7,6 +7,11 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
+    const rowP = req.nextUrl.searchParams.get("row");
+    if (rowP) {
+      const e = await getExpense(Number(rowP));
+      return e ? NextResponse.json({ expense: e }) : fail("Lançamento não encontrado", 404);
+    }
     const m = req.nextUrl.searchParams.get("month");
     const month = isMonth(m) ? m : currentMonth();
     const [expenses, budget] = await Promise.all([listExpenses(month), getBudget(month)]);
@@ -16,25 +21,45 @@ export async function GET(req: NextRequest) {
   }
 }
 
+function parseBody(b: Record<string, unknown>): NewExpense | string {
+  const amount = Number(b.amount);
+  if (!isISODate(b.date)) return "Data inválida";
+  if (!isFinite(amount) || amount <= 0) return "Valor inválido";
+  const description = String(b.description ?? "").trim().slice(0, 200);
+  if (!description) return "Descreva o gasto";
+  return {
+    date: b.date,
+    description,
+    category: String(b.category ?? "Outros").slice(0, 60),
+    amount: Math.round(amount * 100) / 100,
+    paidBy: String(b.paidBy ?? "").slice(0, 60),
+    method: String(b.method ?? "").slice(0, 40),
+  };
+}
+
 export async function POST(req: NextRequest) {
   try {
-    const b = await req.json();
-    const amount = Number(b.amount);
-    if (!isISODate(b.date)) return fail("Data inválida", 400);
-    if (!isFinite(amount) || amount <= 0) return fail("Valor inválido", 400);
-    const description = String(b.description ?? "").trim().slice(0, 200);
-    if (!description) return fail("Descreva o gasto", 400);
-    await addExpense({
-      date: b.date,
-      description,
-      category: String(b.category ?? "Outros").slice(0, 60),
-      amount: Math.round(amount * 100) / 100,
-      paidBy: String(b.paidBy ?? "").slice(0, 60),
-      method: String(b.method ?? "").slice(0, 40),
-    });
+    const e = parseBody(await req.json());
+    if (typeof e === "string") return fail(e, 400);
+    await addExpense(e);
     return NextResponse.json({ ok: true }, { status: 201 });
   } catch (e) {
     return fail(e);
+  }
+}
+
+export async function PUT(req: NextRequest) {
+  try {
+    const b = await req.json();
+    const row = Number(b.row);
+    if (!Number.isInteger(row) || row < 2) return fail("Linha inválida", 400);
+    const e = parseBody(b);
+    if (typeof e === "string") return fail(e, 400);
+    const orig = b.original ?? {};
+    await updateExpense(row, { date: String(orig.date), amount: Number(orig.amount) }, e);
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    return fail(e, 409);
   }
 }
 

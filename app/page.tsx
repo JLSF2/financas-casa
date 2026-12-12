@@ -42,6 +42,11 @@ export default function Dashboard() {
   }, [month]);
 
   useEffect(() => {
+    const m = new URLSearchParams(window.location.search).get("month");
+    if (m && /^\d{4}-\d{2}$/.test(m)) setMonth(m);
+  }, []);
+
+  useEffect(() => {
     setData(null);
     load();
   }, [load]);
@@ -77,18 +82,6 @@ export default function Dashboard() {
       daily,
     };
   }, [data, month, peopleList]);
-
-  async function remove(e: Expense) {
-    if (!confirm(`Apagar "${e.description}" de ${brl(e.amount)}?`)) return;
-    const res = await fetch("/api/expenses", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ row: e.row, date: e.date, amount: e.amount }),
-    });
-    const json = await res.json();
-    if (!res.ok) alert(json.error);
-    load();
-  }
 
   return (
     <>
@@ -140,21 +133,23 @@ export default function Dashboard() {
           </div>
 
           <section className="card">
-            <h2>Lançamentos ({data.expenses.length})</h2>
+            <h2>Lançamentos ({data.expenses.length}) <span className="muted small">· toque para editar</span></h2>
             {data.expenses.length === 0 && (
               <p className="muted">Nada lançado ainda. <Link href="/lancar">Lançar um gasto</Link></p>
             )}
             <ul className="list">
               {data.expenses.map((e) => (
                 <li key={e.row}>
-                  <div className="list-main">
-                    <div>{e.description}</div>
-                    <div className="muted small">
-                      {dateBR(e.date)} · {e.category}{e.paidBy && ` · ${e.paidBy}`}{e.method && ` · ${e.method}`}
+                  <Link href={`/lancar?row=${e.row}`} className="list-link" aria-label={`Editar ${e.description}`}>
+                    <div className="list-main">
+                      <div>{e.description}</div>
+                      <div className="muted small">
+                        {dateBR(e.date)} · {e.category}{e.paidBy && ` · ${e.paidBy}`}{e.method && ` · ${e.method}`}
+                      </div>
                     </div>
-                  </div>
-                  <div className="num">{brl(e.amount)}</div>
-                  <button className="icon-btn" aria-label={`Apagar ${e.description}`} onClick={() => remove(e)}>×</button>
+                    <div className="num">{brl(e.amount)}</div>
+                    <span className="edit-hint" aria-hidden>›</span>
+                  </Link>
                 </li>
               ))}
             </ul>

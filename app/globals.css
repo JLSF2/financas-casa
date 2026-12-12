@@ -168,3 +168,22 @@ button.link { background: none; border: 0; color: var(--accent); font: inherit; 
 .seg-btn.on { border-color: var(--accent); background: var(--accent); color: #fff; }
 .small-chips { margin-top: 8px; }
 .small-chips .chip { padding: 5px 12px; font-size: .85rem; }
+
+/* Campo de moeda */
+.money { position: relative; display: flex; align-items: center; }
+.money-prefix { position: absolute; left: 12px; color: var(--text-2); font-weight: 600; pointer-events: none; }
+.money input { padding-left: 44px; }
+.money.big .money-prefix { font-size: 1.3rem; left: 14px; }
+.money.big input { font-size: 1.6rem; font-weight: 600; padding-left: 56px; }
+
+/* Forma de pagamento */
+.pay-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+@media (min-width: 520px) { .pay-grid { grid-template-columns: repeat(4, 1fr); } }
+.pay-btn { font: inherit; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px; border-radius: 12px; border: 2px solid var(--grid); background: var(--page); color: var(--text); cursor: pointer; }
+.pay-btn.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+.pay-icon { font-size: 1.2rem; line-height: 1; }
+button.danger { font: inherit; font-weight: 600; padding: 12px; border-radius: 12px; border: 1px solid var(--critical); background: transparent; color: var(--critical); cursor: pointer; }
+
+/* Lista clicável */
+.list-link { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+.edit-hint { color: var(--text-2); font-size: 1.1rem; }

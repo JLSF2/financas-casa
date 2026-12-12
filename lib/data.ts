@@ -42,18 +42,8 @@ export async function listExpenses(month?: string): Promise<Expense[]> {
   const rows = await getValues(`${q(SHEET_EXPENSES)}!A2:F`);
   const out: Expense[] = [];
   rows.forEach((r, i) => {
-    const date = toISO(r[0]);
-    if (!date) return;
-    if (month && !date.startsWith(month)) return;
-    out.push({
-      row: i + 2,
-      date,
-      description: String(r[1] ?? ""),
-      category: String(r[2] ?? "Outros") || "Outros",
-      amount: toNumber(r[3]),
-      paidBy: String(r[4] ?? ""),
-      method: String(r[5] ?? ""),
-    });
+    const e = rowToExpense(r, i + 2);
+    if (e && (!month || e.date.startsWith(month))) out.push(e);
   });
   return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.row - a.row));
 }
@@ -64,12 +54,42 @@ export async function addExpense(e: NewExpense) {
   ]);
 }
 
-export async function deleteExpense(row: number, expected: { date: string; amount: number }) {
-  // Confere se a linha ainda é o mesmo lançamento antes de apagar.
-  const [r] = await getValues(`${q(SHEET_EXPENSES)}!A${row}:D${row}`);
-  if (!r || toISO(r[0]) !== expected.date || Math.abs(toNumber(r[3]) - expected.amount) > 0.001) {
+function rowToExpense(r: unknown[], row: number): Expense | null {
+  const date = toISO(r[0]);
+  if (!date) return null;
+  return {
+    row,
+    date,
+    description: String(r[1] ?? ""),
+    category: String(r[2] ?? "Outros") || "Outros",
+    amount: toNumber(r[3]),
+    paidBy: String(r[4] ?? ""),
+    method: String(r[5] ?? ""),
+  };
+}
+
+export async function getExpense(row: number): Promise<Expense | null> {
+  const [r] = await getValues(`${q(SHEET_EXPENSES)}!A${row}:F${row}`);
+  return r ? rowToExpense(r, row) : null;
+}
+
+async function assertSameRow(row: number, expected: { date: string; amount: number }) {
+  const cur = await getExpense(row);
+  if (!cur || cur.date !== expected.date || Math.abs(cur.amount - expected.amount) > 0.001) {
     throw new Error("A planilha mudou. Atualize a página e tente de novo.");
   }
+}
+
+export async function updateExpense(row: number, expected: { date: string; amount: number }, e: NewExpense) {
+  await assertSameRow(row, expected);
+  await updateValues(`${q(SHEET_EXPENSES)}!A${row}:F${row}`, [
+    [e.date, e.description, e.category, e.amount, e.paidBy, e.method],
+  ]);
+}
+
+export async function deleteExpense(row: number, expected: { date: string; amount: number }) {
+  // Confere se a linha ainda é o mesmo lançamento antes de apagar.
+  await assertSameRow(row, expected);
   const sheetId = await sheetIdByTitle(SHEET_EXPENSES);
   await batchUpdate([
     { deleteDimension: { range: { sheetId, dimension: "ROWS", startIndex: row - 1, endIndex: row } } },
@@ -145,4 +165,4 @@ export function people(): string[] {
     .filter(Boolean);
 }
 
-export const PAYMENT_METHODS = ["Pix", "Cartão", "Dinheiro", "Boleto"];
+export const PAYMENT_METHODS = ["Pix", "Cartão", "Dinheiro", "Mensalidade"];

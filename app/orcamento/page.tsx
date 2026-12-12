@@ -2,7 +2,8 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import MonthPicker from "@/components/MonthPicker";
-import { brl, monthLabel, parseBRL, todayLocal } from "@/components/format";
+import { brl, monthLabel, todayLocal } from "@/components/format";
+import MoneyInput, { toCents } from "@/components/MoneyInput";
 
 type Budget = { month: string; amount: number };
 
@@ -10,7 +11,7 @@ function OrcamentoInner() {
   const params = useSearchParams();
   const [month, setMonth] = useState(() => params.get("month") ?? todayLocal().slice(0, 7));
   const [budgets, setBudgets] = useState<Budget[]>([]);
-  const [value, setValue] = useState("");
+  const [cents, setCents] = useState(0);
   const [msg, setMsg] = useState<string | null>(null);
   const [sheetUrl, setSheetUrl] = useState<string | null>(null);
 
@@ -25,13 +26,12 @@ function OrcamentoInner() {
   }, []);
   useEffect(() => {
     const b = budgets.find((x) => x.month === month);
-    setValue(b && b.amount ? String(b.amount).replace(".", ",") : "");
+    setCents(b && b.amount ? toCents(b.amount) : 0);
   }, [month, budgets]);
 
   async function save(ev: React.FormEvent) {
     ev.preventDefault();
-    const amount = parseBRL(value);
-    if (!isFinite(amount) || amount < 0) return setMsg("Valor inválido.");
+    const amount = cents / 100;
     const res = await fetch("/api/budget", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -53,11 +53,10 @@ function OrcamentoInner() {
       <form className="card form" onSubmit={save}>
         <label>
           Quanto a casa pode gastar em {monthLabel(month)}?
-          <input className="big" inputMode="decimal" placeholder="0,00" value={value}
-            onChange={(e) => setValue(e.target.value)} />
+          <MoneyInput className="big" cents={cents} onChange={setCents} />
         </label>
-        {prev && !value && (
-          <button type="button" className="link" onClick={() => setValue(String(prev.amount).replace(".", ","))}>
+        {prev && !cents && (
+          <button type="button" className="link" onClick={() => setCents(toCents(prev.amount))}>
             Usar o mesmo de {monthLabel(prev.month)} ({brl(prev.amount)})
           </button>
         )}

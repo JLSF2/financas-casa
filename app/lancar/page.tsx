@@ -1,29 +1,49 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { brl, parseBRL, todayLocal } from "@/components/format";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { brl, todayLocal } from "@/components/format";
 import { enqueue } from "@/components/offline";
+import MoneyInput, { toCents } from "@/components/MoneyInput";
 
 type Config = { categories: string[]; people: string[]; methods: string[] };
+type Original = { row: number; date: string; amount: number };
 const CONFIG_KEY = "casa-financas:config";
 const LAST_KEY = "casa-financas:last";
+const METHODS = [
+  { id: "Pix", icon: "◆" },
+  { id: "Cartão", icon: "▭" },
+  { id: "Dinheiro", icon: "$" },
+  { id: "Mensalidade", icon: "↻" },
+];
+// Lançamentos antigos usavam Crédito/Débito.
+const legacyMethod = (m: string) => (m === "Crédito" || m === "Débito" ? "Cartão" : m);
 
-export default function Lancar() {
+function ExpenseForm() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const editRow = Number(params.get("row")) || null;
+
   const [config, setConfig] = useState<Config | null>(null);
   const [date, setDate] = useState(todayLocal());
-  const [amount, setAmount] = useState("");
+  const [cents, setCents] = useState(0);
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("");
   const [paidBy, setPaidBy] = useState("");
   const [method, setMethod] = useState("Pix");
+  const [original, setOriginal] = useState<Original | null>(null);
+  const [loadingEdit, setLoadingEdit] = useState(!!editRow);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const amountRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const cached = localStorage.getItem(CONFIG_KEY);
-    const last = JSON.parse(localStorage.getItem(LAST_KEY) ?? "{}");
-    if (last.paidBy) setPaidBy(last.paidBy);
-    if (last.method === "Pix" || last.method === "Cartão") setMethod(last.method);
+    if (!editRow) {
+      const last = JSON.parse(localStorage.getItem(LAST_KEY) ?? "{}");
+      if (last.paidBy) setPaidBy(last.paidBy);
+      if (METHODS.some((m) => m.id === last.method)) setMethod(last.method);
+    }
     const apply = (c: Config) => {
       setConfig(c);
       setCategory((cur) => cur || c.categories[0]);
@@ -37,19 +57,54 @@ export default function Lancar() {
         apply(c);
       })
       .catch(() => {});
-  }, []);
+  }, [editRow]);
+
+  useEffect(() => {
+    if (!editRow) return;
+    setLoadingEdit(true);
+    fetch(`/api/expenses?row=${editRow}`, { cache: "no-store" })
+      .then(async (r) => {
+        const json = await r.json();
+        if (!r.ok) throw new Error(json.error);
+        const e = json.expense;
+        setDate(e.date);
+        setCents(toCents(e.amount));
+        setDescription(e.description);
+        setCategory(e.category);
+        setPaidBy(e.paidBy);
+        setMethod(legacyMethod(e.method));
+        setOriginal({ row: e.row, date: e.date, amount: e.amount });
+      })
+      .catch((e) => setMsg({ kind: "err", text: e.message || "Erro ao carregar o lançamento" }))
+      .finally(() => setLoadingEdit(false));
+  }, [editRow]);
 
   async function submit(ev: React.FormEvent) {
     ev.preventDefault();
-    const value = parseBRL(amount);
-    if (!isFinite(value) || value <= 0) {
+    if (cents <= 0) {
       setMsg({ kind: "err", text: "Informe um valor maior que zero." });
+      amountRef.current?.focus();
       return;
     }
+    const value = cents / 100;
     const body = { date, amount: value, description: description.trim(), category, paidBy, method };
-    localStorage.setItem(LAST_KEY, JSON.stringify({ paidBy, method }));
     setBusy(true);
     setMsg(null);
+
+    if (original) {
+      const res = await fetch("/api/expenses", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...body, row: original.row, original }),
+      }).catch(() => null);
+      const json = res ? await res.json().catch(() => ({})) : { error: "Sem conexão. Tente de novo." };
+      setBusy(false);
+      if (!res || !res.ok) return setMsg({ kind: "err", text: json.error ?? "Erro ao salvar" });
+      router.push(`/?month=${date.slice(0, 7)}`);
+      return;
+    }
+
+    localStorage.setItem(LAST_KEY, JSON.stringify({ paidBy, method }));
     try {
       const res = await fetch("/api/expenses", {
         method: "POST",
@@ -68,67 +123,96 @@ export default function Lancar() {
       enqueue(body);
       setMsg({ kind: "ok", text: "Sem conexão: guardado no celular e será enviado depois." });
     }
-    setAmount("");
+    setCents(0);
     setDescription("");
     setBusy(false);
     amountRef.current?.focus();
   }
 
+  async function remove() {
+    if (!original || !confirm(`Apagar "${description}" de ${brl(original.amount)}?`)) return;
+    setBusy(true);
+    const res = await fetch("/api/expenses", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(original),
+    });
+    const json = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) return setMsg({ kind: "err", text: json.error ?? "Erro ao apagar" });
+    router.push(`/?month=${original.date.slice(0, 7)}`);
+  }
+
+  const categories = config?.categories ?? ["Outros"];
+  const editing = !!editRow;
+
   return (
     <>
-      <header className="page-head"><h1>Lançar gasto</h1></header>
-      <form className="card form" onSubmit={submit}>
-        <label>
-          Valor (R$)
-          <input ref={amountRef} className="big" inputMode="decimal" placeholder="0,00" value={amount}
-            onChange={(e) => setAmount(e.target.value)} required autoFocus />
-        </label>
-        <label>
-          Descrição
-          <input value={description} onChange={(e) => setDescription(e.target.value)}
-            placeholder="Ex.: feira do sábado" required maxLength={200} />
-        </label>
-        <label>
-          Categoria
-          <select value={category} onChange={(e) => setCategory(e.target.value)}>
-            {(config?.categories ?? ["Outros"]).map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </label>
-        <fieldset>
-          <legend>Pagou como?</legend>
-          <div className="seg" role="radiogroup" aria-label="Forma de pagamento">
-            {["Pix", "Cartão"].map((m) => (
-              <button type="button" key={m} role="radio" aria-checked={method === m}
-                className={method === m ? "seg-btn on" : "seg-btn"} onClick={() => setMethod(m)}>
-                {m === "Pix" ? "◆ Pix" : "▭ Cartão"}
-              </button>
-            ))}
-          </div>
-          <div className="chips small-chips">
-            {(config?.methods ?? []).filter((m) => m !== "Pix" && m !== "Cartão").map((m) => (
-              <button type="button" key={m} className={method === m ? "chip on" : "chip"}
-                aria-pressed={method === m} onClick={() => setMethod(m)}>{m}</button>
-            ))}
-          </div>
-        </fieldset>
-        <div>
+      <header className="page-head">
+        <h1>{editing ? "Editar lançamento" : "Lançar gasto"}</h1>
+        {editing && <Link href="/" className="small">Cancelar</Link>}
+      </header>
+      {loadingEdit ? (
+        <div className="card muted">Carregando...</div>
+      ) : (
+        <form className="card form" onSubmit={submit}>
+          <label>
+            Valor
+            <MoneyInput ref={amountRef} className="big" cents={cents} onChange={setCents} autoFocus={!editing} />
+          </label>
+          <label>
+            Descrição
+            <input value={description} onChange={(e) => setDescription(e.target.value)}
+              placeholder="Ex.: feira do sábado" required maxLength={200} />
+          </label>
+          <label>
+            Categoria
+            <select value={category} onChange={(e) => setCategory(e.target.value)}>
+              {!categories.includes(category) && category && <option>{category}</option>}
+              {categories.map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </label>
+          <fieldset>
+            <legend>Pagou como?</legend>
+            <div className="pay-grid" role="radiogroup" aria-label="Forma de pagamento">
+              {METHODS.map((m) => (
+                <button type="button" key={m.id} role="radio" aria-checked={method === m.id}
+                  className={method === m.id ? "pay-btn on" : "pay-btn"} onClick={() => setMethod(m.id)}>
+                  <span className="pay-icon" aria-hidden>{m.icon}</span>
+                  {m.id}
+                </button>
+              ))}
+            </div>
+            {!METHODS.some((m) => m.id === method) && method && (
+              <div className="muted small">Registrado como &quot;{method}&quot;. Escolha uma opção para atualizar.</div>
+            )}
+          </fieldset>
           <label>
             Data
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
           </label>
-        </div>
-        <fieldset>
-          <legend>Quem pagou</legend>
-          <div className="chips">
-            {(config?.people ?? []).map((p) => (
-              <button type="button" key={p} className={paidBy === p ? "chip on" : "chip"}
-                aria-pressed={paidBy === p} onClick={() => setPaidBy(p)}>{p}</button>
-            ))}
-          </div>
-        </fieldset>
-        <button className="primary" disabled={busy}>{busy ? "Salvando..." : "Salvar gasto"}</button>
-        {msg && <div className={msg.kind === "ok" ? "ok" : "error"} role="status">{msg.text}</div>}
-      </form>
+          <fieldset>
+            <legend>Quem pagou</legend>
+            <div className="chips">
+              {[...(config?.people ?? []), ...(paidBy && !config?.people.includes(paidBy) ? [paidBy] : [])].map((p) => (
+                <button type="button" key={p} className={paidBy === p ? "chip on" : "chip"}
+                  aria-pressed={paidBy === p} onClick={() => setPaidBy(p)}>{p}</button>
+              ))}
+            </div>
+          </fieldset>
+          <button className="primary" disabled={busy}>
+            {busy ? "Salvando..." : editing ? "Salvar alterações" : "Salvar gasto"}
+          </button>
+          {editing && original && (
+            <button type="button" className="danger" disabled={busy} onClick={remove}>Apagar lançamento</button>
+          )}
+          {msg && <div className={msg.kind === "ok" ? "ok" : "error"} role="status">{msg.text}</div>}
+        </form>
+      )}
     </>
   );
+}
+
+export default function Lancar() {
+  return <Suspense><ExpenseForm /></Suspense>;
 }
