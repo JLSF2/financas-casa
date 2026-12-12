@@ -1,0 +1,131 @@
+import { appendValues, batchUpdate, getValues, sheetIdByTitle, updateValues } from "./sheets";
+import { nowStamp, serialToISO } from "./dates";
+
+export const SHEET_EXPENSES = "Lançamentos";
+export const SHEET_BUDGET = "Orçamento";
+export const SHEET_CATEGORIES = "Categorias";
+
+const q = (s: string) => `'${s}'`;
+
+export type Expense = {
+  row: number; // linha na planilha (para excluir)
+  date: string; // YYYY-MM-DD
+  description: string;
+  category: string;
+  amount: number;
+  paidBy: string;
+  method: string;
+};
+
+export type NewExpense = Omit<Expense, "row">;
+
+function toISO(v: unknown): string | null {
+  if (typeof v === "number") return serialToISO(v);
+  if (typeof v === "string") {
+    if (/^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10);
+    const m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); // dd/mm/aaaa digitado à mão
+    if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  }
+  return null;
+}
+
+function toNumber(v: unknown): number {
+  if (typeof v === "number") return v;
+  if (typeof v === "string") {
+    const n = Number(v.replace(/[^\d,.-]/g, "").replace(/\./g, "").replace(",", "."));
+    return isNaN(n) ? 0 : n;
+  }
+  return 0;
+}
+
+export async function listExpenses(month?: string): Promise<Expense[]> {
+  const rows = await getValues(`${q(SHEET_EXPENSES)}!A2:F`);
+  const out: Expense[] = [];
+  rows.forEach((r, i) => {
+    const date = toISO(r[0]);
+    if (!date) return;
+    if (month && !date.startsWith(month)) return;
+    out.push({
+      row: i + 2,
+      date,
+      description: String(r[1] ?? ""),
+      category: String(r[2] ?? "Outros") || "Outros",
+      amount: toNumber(r[3]),
+      paidBy: String(r[4] ?? ""),
+      method: String(r[5] ?? ""),
+    });
+  });
+  return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.row - a.row));
+}
+
+export async function addExpense(e: NewExpense) {
+  await appendValues(`${q(SHEET_EXPENSES)}!A:G`, [
+    [e.date, e.description, e.category, e.amount, e.paidBy, e.method, nowStamp()],
+  ]);
+}
+
+export async function deleteExpense(row: number, expected: { date: string; amount: number }) {
+  // Confere se a linha ainda é o mesmo lançamento antes de apagar.
+  const [r] = await getValues(`${q(SHEET_EXPENSES)}!A${row}:D${row}`);
+  if (!r || toISO(r[0]) !== expected.date || Math.abs(toNumber(r[3]) - expected.amount) > 0.001) {
+    throw new Error("A planilha mudou. Atualize a página e tente de novo.");
+  }
+  const sheetId = await sheetIdByTitle(SHEET_EXPENSES);
+  await batchUpdate([
+    { deleteDimension: { range: { sheetId, dimension: "ROWS", startIndex: row - 1, endIndex: row } } },
+  ]);
+}
+
+export async function listCategories(): Promise<string[]> {
+  const rows = await getValues(`${q(SHEET_CATEGORIES)}!A2:A`);
+  const cats = rows.map((r) => String(r[0] ?? "").trim()).filter(Boolean);
+  return cats.length ? cats : ["Outros"];
+}
+
+export type Budget = { month: string; amount: number; row: number };
+
+export async function listBudgets(): Promise<Budget[]> {
+  const rows = await getValues(`${q(SHEET_BUDGET)}!A2:B`);
+  const out: Budget[] = [];
+  rows.forEach((r, i) => {
+    const iso = toISO(r[0]);
+    if (!iso) return;
+    out.push({ month: iso.slice(0, 7), amount: toNumber(r[1]), row: i + 2 });
+  });
+  return out;
+}
+
+export async function getBudget(month: string): Promise<number> {
+  const all = await listBudgets();
+  return all.find((b) => b.month === month)?.amount ?? 0;
+}
+
+export async function setBudget(month: string, amount: number) {
+  const all = await listBudgets();
+  const found = all.find((b) => b.month === month);
+  if (found) {
+    await updateValues(`${q(SHEET_BUDGET)}!B${found.row}`, [[amount]]);
+    return;
+  }
+  const rows = await getValues(`${q(SHEET_BUDGET)}!A:A`);
+  const r = rows.length + 1;
+  const L = q(SHEET_EXPENSES);
+  await updateValues(`${q(SHEET_BUDGET)}!A${r}:E${r}`, [
+    [
+      `${month}-01`,
+      amount,
+      `=SUMIFS(${L}!$D:$D,${L}!$A:$A,">="&A${r},${L}!$A:$A,"<="&EOMONTH(A${r},0))`,
+      `=B${r}-C${r}`,
+      `=IF(N(B${r})=0,0,C${r}/B${r})`,
+    ],
+  ]);
+}
+
+export function people(): string[] {
+  return (process.env.PEOPLE ?? "Eu,Esposa")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export const PAYMENT_METHODS = ["Pix", "Débito", "Crédito", "Dinheiro", "Boleto"];
