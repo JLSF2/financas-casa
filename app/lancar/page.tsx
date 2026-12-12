@@ -23,7 +23,7 @@ export default function Lancar() {
     const cached = localStorage.getItem(CONFIG_KEY);
     const last = JSON.parse(localStorage.getItem(LAST_KEY) ?? "{}");
     if (last.paidBy) setPaidBy(last.paidBy);
-    if (last.method) setMethod(last.method);
+    if (last.method === "Pix" || last.method === "Cartão") setMethod(last.method);
     const apply = (c: Config) => {
       setConfig(c);
       setCategory((cur) => cur || c.categories[0]);
@@ -94,16 +94,27 @@ export default function Lancar() {
             {(config?.categories ?? ["Outros"]).map((c) => <option key={c}>{c}</option>)}
           </select>
         </label>
-        <div className="row2">
+        <fieldset>
+          <legend>Pagou como?</legend>
+          <div className="seg" role="radiogroup" aria-label="Forma de pagamento">
+            {["Pix", "Cartão"].map((m) => (
+              <button type="button" key={m} role="radio" aria-checked={method === m}
+                className={method === m ? "seg-btn on" : "seg-btn"} onClick={() => setMethod(m)}>
+                {m === "Pix" ? "◆ Pix" : "▭ Cartão"}
+              </button>
+            ))}
+          </div>
+          <div className="chips small-chips">
+            {(config?.methods ?? []).filter((m) => m !== "Pix" && m !== "Cartão").map((m) => (
+              <button type="button" key={m} className={method === m ? "chip on" : "chip"}
+                aria-pressed={method === m} onClick={() => setMethod(m)}>{m}</button>
+            ))}
+          </div>
+        </fieldset>
+        <div>
           <label>
             Data
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-          </label>
-          <label>
-            Forma de pagamento
-            <select value={method} onChange={(e) => setMethod(e.target.value)}>
-              {(config?.methods ?? ["Pix"]).map((m) => <option key={m}>{m}</option>)}
-            </select>
           </label>
         </div>
         <fieldset>

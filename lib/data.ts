@@ -76,9 +76,26 @@ export async function deleteExpense(row: number, expected: { date: string; amoun
   ]);
 }
 
+// Categorias que o app garante que existam na aba Categorias (são adicionadas uma vez se faltarem).
+const REQUIRED_CATEGORIES = ["Utensílios domésticos", "Eletrodomésticos e móveis"];
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
 export async function listCategories(): Promise<string[]> {
   const rows = await getValues(`${q(SHEET_CATEGORIES)}!A2:A`);
-  const cats = rows.map((r) => String(r[0] ?? "").trim()).filter(Boolean);
+  const cats = [...new Set(rows.map((r) => String(r[0] ?? "").trim()).filter(Boolean))];
+  const have = new Set(cats.map(norm));
+  const missing = REQUIRED_CATEGORIES.filter((c) => !have.has(norm(c)));
+  if (missing.length) {
+    try {
+      await appendValues(`${q(SHEET_CATEGORIES)}!A:A`, missing.map((c) => [c]));
+      // Mantém "Outros" no fim da lista exibida.
+      const i = cats.findIndex((c) => norm(c) === "outros");
+      if (i >= 0) cats.splice(i, 0, ...missing);
+      else cats.push(...missing);
+    } catch (e) {
+      console.error("Não foi possível adicionar categorias:", e);
+    }
+  }
   return cats.length ? cats : ["Outros"];
 }
 
@@ -128,4 +145,4 @@ export function people(): string[] {
     .filter(Boolean);
 }
 
-export const PAYMENT_METHODS = ["Pix", "Débito", "Crédito", "Dinheiro", "Boleto"];
+export const PAYMENT_METHODS = ["Pix", "Cartão", "Dinheiro", "Boleto"];

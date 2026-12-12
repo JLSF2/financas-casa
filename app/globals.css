@@ -161,3 +161,10 @@ button.link { background: none; border: 0; color: var(--accent); font: inherit; 
 .share-pct { text-align: right; }
 .share-count { grid-column: 2 / -1; margin-top: -4px; }
 .settle { margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--page); display: flex; flex-direction: column; gap: 4px; line-height: 1.4; }
+
+/* Pix / Cartão */
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.seg-btn { font: inherit; font-size: 1.05rem; font-weight: 600; padding: 14px; border-radius: 12px; border: 2px solid var(--grid); background: var(--page); color: var(--text); cursor: pointer; }
+.seg-btn.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+.small-chips { margin-top: 8px; }
+.small-chips .chip { padding: 5px 12px; font-size: .85rem; }
